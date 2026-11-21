@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astra — Personal AI Operating Runtime</title>
+    <link rel="stylesheet" href="style.css?v=95">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=Orbitron:wght@400;600;800;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <!-- UNIFIED FULLSCREEN CANVAS: Kinetic Text Eye on Left Half -->
+    <canvas id="eye-canvas"></canvas>
+    <div class="eye-watermark">◈ ASTRA KINETIC RUNTIME ◈</div>
+
+    <!-- TOP FLOATING HUD (Seamlessly blended with background) -->
+    <header id="top-hud">
+        <div class="hud-left">
+            <div class="logo">
+                <span class="logo-glyph">◈</span>
+                <span class="logo-text">ASTRA</span>
+                <span class="version-tag">v0.1.0</span>
+            </div>
+            <div class="status-pill" id="status-pill">
+                <span class="status-dot live"></span>
+                <span class="status-label">ONLINE</span>
+            </div>
+        </div>
+
+        <div class="hud-center">
+            <span class="quote-text">"Making code so mesmerizing even the creator forgets to blink"</span>
+        </div>
+
+        <div class="hud-right">
+            <div class="pill-group">
+                <button type="button" class="voice-mode-pill active" id="voice-mode-toggle" title="Toggle Interactive Two-Way Voice Mode">
+                    <span class="voice-pulse-dot"></span>
+                    <span class="pill-icon">🎙️</span>
+                    <span id="voice-mode-label">VOICE: ON</span>
+                </button>
+                <div class="info-pill" id="llm-pill" title="Click to configure Cloud API Key or Local LLM" style="cursor: pointer;">
+                    <span class="pill-icon">⚡</span>
+                    <span id="llm-status-text">LLM: DETECTING...</span>
+                </div>
+                <div class="info-pill" id="event-pill" title="Async Event Bus">
+                    <span class="pill-icon">⇋</span>
+                    <span id="event-status-text">BUS: CONNECTED</span>
+                </div>
+                <button type="button" class="icon-btn" id="history-toggle-btn" title="Conversation History Archive">📜<span id="history-badge" class="badge-count">0</span></button>
+                <button type="button" class="icon-btn" id="memory-toggle-btn" title="Memory Inspector">🗄️</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- FLOATING RIGHT-SIDE COMMAND & RESPONSE HUB (Compact, not full length, blended with bg) -->
+    <aside class="floating-right-hub">
+        <!-- Floating Terminal / Response Box -->
+        <div id="response-container" class="floating-response-card">
+            <div class="card-header">
+                <div class="response-title">
+                    <span class="pulse-indicator"></span>
+                    <span id="response-agent-name">ASTRA BRAIN</span>
+                    <span id="response-domain" class="tag">GENERAL</span>
+                </div>
+                <div class="card-actions">
+                    <button type="button" id="speak-response-btn" class="icon-sub-btn" title="Read response aloud (TTS)">🔊</button>
+                    <button type="button" id="card-history-btn" class="icon-sub-btn" title="View Full History Archive">📜</button>
+                    <button type="button" id="close-response-btn" class="close-btn" title="Minimize">&times;</button>
+                </div>
+            </div>
+            <div id="response-body" class="response-content">
+                <span style="color:#7390a8;">◈ Astra Operating Layer active. Ready for input.</span><br><br>
+                <span style="color:#38bdf8;">• Try: </span><span style="color:#e2f1ff;">"what is the philosophy of Astra?"</span><br>
+                <span style="color:#38bdf8;">• Or: </span><span style="color:#e2f1ff;">"open browser and search for quantum computing"</span><br>
+                <span style="color:#38bdf8;">• Or: </span><span style="color:#e2f1ff;">"git status"</span>
+            </div>
+            <div id="task-progress-list" class="task-list"></div>
+        </div>
+
+        <!-- Floating Quick Action Chips -->
+        <div class="quick-chips floating-chips">
+            <button type="button" class="chip" data-cmd="what is the philosophy of Astra?">🧠 Philosophy</button>
+            <button type="button" class="chip" data-cmd="git status">⌥ Git Status</button>
+            <button type="button" class="chip" data-cmd="open browser and search for quantum computing">🌐 Search Web</button>
+            <button type="button" class="chip" data-cmd="set volume 80">🔊 Volume 80%</button>
+            <button type="button" class="chip" data-cmd="delete file /tmp/old.txt">⚠️ Level 2 Security</button>
+        </div>
+
+        <!-- Floating Command Bar (Input box - not full length, blended with background) -->
+        <form id="command-form" class="command-bar floating-bar" onsubmit="return false;">
+            <div class="prompt-icon">◈</div>
+            <input 
+                type="text" 
+                id="user-input" 
+                placeholder="Direct Astra: 'open browser', 'git status', 'write file'..." 
+                autocomplete="off"
+                spellcheck="false"
+            >
+            <button type="button" id="voice-btn" class="action-btn" title="Voice Input (STT)">
+                <span class="mic-icon">🎙️</span>
+            </button>
+            <button type="button" id="send-btn" class="action-btn send-btn" title="Execute Request">
+                <span class="arrow-icon">➤</span>
+            </button>
+        </form>
+
+        <div class="hud-footer-note">
+            <span>[ENTER] Execute</span>
+            <span>•</span>
+            <span id="voice-listening-indicator" style="display:none; color: #00f0ff; font-weight:600;">🎙️ LISTENING...</span>
+            <span id="voice-speaking-indicator" style="display:none; color: #38bdf8; font-weight:600;">🔊 SPEAKING...</span>
+            <span id="eye-state-label">STATE: IDLE</span>
+        </div>
+    </aside>
+
+    <!-- Center Security Alert Modal (Level 2 Action Challenge) -->
+    <div id="security-modal" class="modal-backdrop hidden">
+        <div class="cyber-card warning-card">
+            <div class="card-glow-amber"></div>
+            <div class="card-header">
+                <span class="warning-icon">⚠</span>
+                <h3>LEVEL 2 CLEARANCE REQUIRED</h3>
+            </div>
+            <p id="security-desc">Action requires explicit user confirmation.</p>
+            <div class="security-meta">
+                <span id="security-action-name" class="mono-badge">capability.action</span>
+                <span id="security-req-id" class="mono-subtext">ID: ...</span>
+            </div>
+            <div class="modal-actions">
+                <button type="button" id="deny-btn" class="cyber-btn btn-danger">DENY</button>
+                <button type="button" id="approve-btn" class="cyber-btn btn-success">APPROVE & EXECUTE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center API Key & Provider Settings Modal -->
+    <div id="api-key-modal" class="modal-backdrop hidden">
+        <div class="cyber-card settings-card">
+            <div class="card-glow-cyan"></div>
+            <div class="card-header">
+                <span class="warning-icon" style="color: #00f0ff;">⚡</span>
+                <h3>LLM ENGINE & API KEY CONFIG</h3>
+                <button type="button" id="close-api-modal-btn" class="close-btn" style="margin-left: auto;">&times;</button>
+            </div>
+            <p style="font-size: 0.82rem; color: #94a3b8; margin: 10px 0;">
+                Connect a cloud LLM for <strong>instant sub-second responses</strong> (Groq, OpenAI, Gemini), or leave empty to use local AMD Radeon GPU Ollama.
+            </p>
+            <div style="margin: 12px 0;">
+                <label style="display:block; font-size: 0.75rem; color:#7dd3fc; margin-bottom: 6px;">API KEY (GROQ / OPENAI / GEMINI):</label>
+                <input type="password" id="api-key-input" placeholder="gsk_... or sk-proj-... or AIza..." style="width: 100%; box-sizing: border-box; background: rgba(10,25,47,0.7); border: 1px solid rgba(0,240,255,0.3); color: #fff; padding: 8px 12px; border-radius: 6px; font-family: monospace;">
+            </div>
+            <div style="margin: 10px 0; font-size: 0.76rem; color: #64748b;" id="api-provider-hint">
+                Auto-detects: Groq (gsk_), OpenAI (sk-), Gemini (AIza), or local Ollama.
+            </div>
+            <div class="modal-actions" style="margin-top: 16px;">
+                <button type="button" id="save-api-key-btn" class="cyber-btn btn-success">SAVE & ACTIVATE</button>
+                <button type="button" id="clear-api-key-btn" class="cyber-btn" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2);">USE LOCAL OLLAMA</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Side Drawer: Memory Inspector -->
+    <aside id="memory-drawer" class="drawer hidden">
+        <div class="drawer-header">
+            <h3>◈ MEMORY TIERS</h3>
+            <button type="button" id="close-memory-btn" class="close-btn">&times;</button>
+        </div>
+        <div class="tier-tabs">
+            <button type="button" class="tier-tab active" data-tier="all">All</button>
+            <button type="button" class="tier-tab" data-tier="profile">Profile</button>
+            <button type="button" class="tier-tab" data-tier="working">Working</button>
+            <button type="button" class="tier-tab" data-tier="project">Project</button>
+            <button type="button" class="tier-tab" data-tier="execution">Execution</button>
+        </div>
+        <div id="memory-items-list" class="memory-list">
+            <p class="placeholder-text">Loading memory records...</p>
+        </div>
+    </aside>
+
+    <!-- Side Drawer: Conversation History Archive -->
+    <aside id="history-drawer" class="drawer hidden" style="width: 420px; max-width: 90vw;">
+        <div class="drawer-header">
+            <h3>📜 CONVERSATION HISTORY</h3>
+            <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+                <button type="button" id="clear-history-btn" class="icon-sub-btn" title="Clear All History">🗑️</button>
+                <button type="button" id="close-history-btn" class="close-btn">&times;</button>
+            </div>
+        </div>
+        <div style="padding: 6px 0 10px 0; border-bottom: 1px solid rgba(0,240,255,0.12); margin-bottom: 8px;">
+            <input type="text" id="history-search-input" placeholder="Search past answers..." style="width: 100%; box-sizing: border-box; background: rgba(10,25,47,0.6); border: 1px solid rgba(0,240,255,0.25); color: #fff; padding: 6px 10px; border-radius: 4px; font-size: 0.78rem; font-family: var(--font-mono);">
+        </div>
+        <div id="history-items-list" class="memory-list" style="max-height: 60vh;">
+            <p class="placeholder-text">No previous conversations recorded yet.</p>
+        </div>
+    </aside>
+
+    <script src="eye.js?v=95"></script>
+    <script src="app.js?v=95"></script>
+</body>
+</html>

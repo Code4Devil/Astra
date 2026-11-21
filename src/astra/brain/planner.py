@@ -75,7 +75,7 @@ class Planner:
             )
             plan.tasks.extend([task_status, task_push])
 
-        elif intent.domain in ("browser", "git", "linux", "files", "terminal"):
+        elif intent.domain in ("browser", "git", "linux", "files", "terminal", "memory"):
             sec_level = self.get_security_level(intent.domain, intent.action)
             task = Task(
                 capability_name=intent.domain,

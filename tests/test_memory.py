@@ -40,6 +40,14 @@ class TestMemory(unittest.TestCase):
             self.assertEqual(len(exec_history), 1)
             self.assertEqual(exec_history[0].content["action"], "browser.open")
 
+            # 6. Global list and search
+            all_mems = mem.list_memories()
+            self.assertGreaterEqual(len(all_mems), 4)
+
+            search_res = mem.search_memories("type hints")
+            self.assertGreaterEqual(len(search_res), 1)
+            self.assertEqual(search_res[0].key, "python_rule")
+
 
 if __name__ == "__main__":
     unittest.main()

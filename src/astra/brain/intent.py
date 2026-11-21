@@ -109,6 +109,59 @@ class IntentEngine:
                 parameters={"filepath": filepath}
             )
 
+        if lower_text.startswith("remember that ") or lower_text.startswith("remember "):
+            fact = text.replace("remember that", "").replace("remember", "").strip()
+            return Intent(
+                raw_input=raw_input,
+                domain="memory",
+                action="remember",
+                parameters={"fact": fact}
+            )
+
+        if lower_text.startswith("my name is "):
+            name = text[11:].strip().strip(".!?,")
+            return Intent(
+                raw_input=raw_input,
+                domain="memory",
+                action="set_name",
+                parameters={"name": name}
+            )
+
+        if lower_text.startswith("i like ") or lower_text.startswith("my preference is "):
+            pref = text.replace("my preference is", "").replace("i like", "").strip().strip(".!?,")
+            return Intent(
+                raw_input=raw_input,
+                domain="memory",
+                action="set_preference",
+                parameters={"preference": pref}
+            )
+
+        if lower_text.startswith("i am working on ") or lower_text.startswith("working on "):
+            proj = text.replace("i am working on", "").replace("working on", "").strip().strip(".!?,")
+            return Intent(
+                raw_input=raw_input,
+                domain="memory",
+                action="set_project",
+                parameters={"project": proj}
+            )
+
+        if lower_text.startswith("my role is ") or lower_text.startswith("i work as "):
+            role = text.replace("my role is", "").replace("i work as", "").strip().strip(".!?,")
+            return Intent(
+                raw_input=raw_input,
+                domain="memory",
+                action="set_role",
+                parameters={"role": role}
+            )
+
+        if lower_text in ("clear memory", "forget everything", "clear memories", "reset memory"):
+            return Intent(
+                raw_input=raw_input,
+                domain="memory",
+                action="clear",
+                parameters={}
+            )
+
         if lower_text.startswith("run command") or lower_text.startswith("exec"):
             cmd = text.replace("run command", "").replace("exec", "").strip()
             return Intent(

@@ -51,6 +51,12 @@ class MemoryManager:
             """)
             conn.commit()
 
+        # Seed initial developer & creator profile if not yet set
+        if not self.get_profile("creator"):
+            self.set_profile("creator", "Kartik Grover")
+        if not self.get_profile("user_name"):
+            self.set_profile("user_name", "Kartik Grover")
+
     # --- Profile Memory ---
     def set_profile(self, key: str, value: Any) -> None:
         self.save_memory(category="profile", key=key, content=value)
@@ -148,17 +154,25 @@ class MemoryManager:
                 timestamp=datetime.fromisoformat(row[5])
             )
 
-    def list_memories(self, category: str, limit: int = 100) -> List[MemoryItem]:
+    def list_memories(self, category: Optional[str] = None, limit: int = 100) -> List[MemoryItem]:
         items: List[MemoryItem] = []
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
-                SELECT item_id, category, key, content, metadata, timestamp
-                FROM memories
-                WHERE category = ?
-                ORDER BY timestamp DESC
-                LIMIT ?
-            """, (category, limit))
+            if category:
+                cursor.execute("""
+                    SELECT item_id, category, key, content, metadata, timestamp
+                    FROM memories
+                    WHERE category = ?
+                    ORDER BY timestamp DESC
+                    LIMIT ?
+                """, (category, limit))
+            else:
+                cursor.execute("""
+                    SELECT item_id, category, key, content, metadata, timestamp
+                    FROM memories
+                    ORDER BY timestamp DESC
+                    LIMIT ?
+                """, (limit,))
             rows = cursor.fetchall()
             for row in rows:
                 items.append(MemoryItem(
@@ -170,3 +184,42 @@ class MemoryManager:
                     timestamp=datetime.fromisoformat(row[5])
                 ))
         return items
+
+    def search_memories(self, query: str, limit: int = 20) -> List[MemoryItem]:
+        """Searches memories across all categories by key or content substring."""
+        items: List[MemoryItem] = []
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT item_id, category, key, content, metadata, timestamp
+                FROM memories
+                WHERE key LIKE ? OR content LIKE ?
+                ORDER BY timestamp DESC
+                LIMIT ?
+            """, (f"%{query}%", f"%{query}%", limit))
+            rows = cursor.fetchall()
+            for row in rows:
+                items.append(MemoryItem(
+                    item_id=row[0],
+                    category=row[1],
+                    key=row[2],
+                    content=json.loads(row[3]),
+                    metadata=json.loads(row[4]) if row[4] else {},
+                    timestamp=datetime.fromisoformat(row[5])
+                ))
+        return items
+
+    def delete_memory(self, item_id: str) -> bool:
+        """Deletes a single memory record by item_id."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM memories WHERE item_id = ?", (item_id,))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def clear_all_memories(self) -> None:
+        """Clears all stored memories from the database."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM memories")
+            conn.commit()
