@@ -46,7 +46,7 @@ else
         echo -e "      sudo pacman -S ollama-vulkan"
         echo -e "${YELLOW}  • Or via official install script:${NC}"
         echo -e "      curl -fsSL https://ollama.com/install.sh | sh"
-        
+
         read -p "Would you like to install Ollama now? (y/N): " -n 1 -r
         echo
         if [[ $REPLY =~ ^[Yy]$ ]]; then

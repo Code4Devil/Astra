@@ -25,3 +25,15 @@ htmlcov/
 *.db
 *.sqlite3
 .astra/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+
+# Local tooling
+.vscode/

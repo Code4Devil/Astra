@@ -308,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
         responseBody.innerHTML = `
             <div class="kinetic-teleprompter">
                 <div class="teleprompter-user-query">
-                    <span class="query-label">◈ PROMPT:</span> 
+                    <span class="query-label">◈ PROMPT:</span>
                     <span class="query-text">"${escapeHtml(promptText)}"</span>
                 </div>
                 <div class="teleprompter-stage">
@@ -351,7 +351,7 @@ document.addEventListener('DOMContentLoaded', () => {
         responseBody.innerHTML = `
             <div class="kinetic-teleprompter">
                 <div class="teleprompter-user-query">
-                    <span class="query-label">◈ PROMPT:</span> 
+                    <span class="query-label">◈ PROMPT:</span>
                     <span class="query-text">"${escapeHtml(promptText)}"</span>
                 </div>
                 <div class="teleprompter-stage">
@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (speakingLineContainer) {
-                speakingLineContainer.innerHTML = currentLine.words.map((w) => 
+                speakingLineContainer.innerHTML = currentLine.words.map((w) =>
                     `<span class="teleprompter-word" id="tp-word-${w.globalIndex}">${escapeHtml(w.word)}</span>`
                 ).join(' ');
             }
@@ -549,7 +549,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (speakingLineContainer && speakingLineContainer.getAttribute('data-line') !== String(activeLIdx)) {
                 speakingLineContainer.setAttribute('data-line', String(activeLIdx));
-                speakingLineContainer.innerHTML = currentLine.words.map((w) => 
+                speakingLineContainer.innerHTML = currentLine.words.map((w) =>
                     `<span class="teleprompter-word" id="tp-word-${w.globalIndex}">${escapeHtml(w.word)}</span>`
                 ).join(' ');
             }
@@ -765,7 +765,7 @@ document.addEventListener('DOMContentLoaded', () => {
         responseBody.innerHTML = `
             <div class="kinetic-teleprompter">
                 <div class="teleprompter-user-query">
-                    <span class="query-label">◈ PROMPT:</span> 
+                    <span class="query-label">◈ PROMPT:</span>
                     <span class="query-text">"${escapeHtml(text)}"</span>
                 </div>
                 <div class="teleprompter-stage">
@@ -933,44 +933,105 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startMediaFallback() {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-                isListeningSpeech = true;
-                voiceBtn.classList.add('recording');
-                eye.setState('listening');
-                if (voiceListeningIndicator) voiceListeningIndicator.style.display = 'inline';
-                userInput.placeholder = "Voice recording active... Click mic to stop and process";
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+            notifyVoiceError('VOICE INPUT NOT SUPPORTED IN THIS BROWSER');
+            return;
+        }
 
-                const mediaRecorder = new MediaRecorder(stream);
-                const audioChunks = [];
+        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+            isListeningSpeech = true;
+            voiceBtn.classList.add('recording');
+            eye.setState('listening');
+            if (voiceListeningIndicator) voiceListeningIndicator.style.display = 'inline';
+            userInput.placeholder = "Voice recording active... Click mic to stop and process";
 
-                mediaRecorder.ondataavailable = (event) => {
-                    audioChunks.push(event.data);
-                };
+            const mediaRecorder = pickRecorder(stream);
+            const audioChunks = [];
 
-                const stopHandler = () => {
-                    mediaRecorder.stop();
-                    stream.getTracks().forEach(t => t.stop());
-                    voiceBtn.removeEventListener('click', stopHandler);
-                    stopVoiceListening();
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data && event.data.size > 0) audioChunks.push(event.data);
+            };
 
-                    const query = userInput.value.trim() || "what is the philosophy of Astra?";
-                    executePrompt(query);
-                };
-
-                setTimeout(() => {
-                    voiceBtn.addEventListener('click', stopHandler, { once: true });
-                }, 200);
-
-                mediaRecorder.start();
-            }).catch(() => {
+            mediaRecorder.onstop = () => {
+                stream.getTracks().forEach(t => t.stop());
+                voiceBtn.removeEventListener('click', stopHandler);
                 stopVoiceListening();
-                const eyeState = document.getElementById('eye-state-label');
-                if (eyeState) {
-                    eyeState.textContent = "MIC ACCESS REQUIRED FOR VOICE";
-                    setTimeout(() => { eyeState.textContent = "STATE: IDLE"; }, 3000);
+
+                const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                if (!blob.size) {
+                    notifyVoiceError('NO AUDIO CAPTURED - TRY AGAIN');
+                    eye.setState('idle');
+                    return;
                 }
+                transcribeVoiceBlob(blob);
+            };
+
+            const stopHandler = () => {
+                if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+            };
+
+            setTimeout(() => {
+                voiceBtn.addEventListener('click', stopHandler, { once: true });
+            }, 200);
+
+            mediaRecorder.start();
+        }).catch(() => {
+            stopVoiceListening();
+            notifyVoiceError('MIC ACCESS REQUIRED FOR VOICE');
+        });
+    }
+
+    function pickRecorder(stream) {
+        const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+            for (const type of preferred) {
+                if (MediaRecorder.isTypeSupported(type)) {
+                    return new MediaRecorder(stream, { mimeType: type });
+                }
+            }
+        }
+        return new MediaRecorder(stream);
+    }
+
+    function notifyVoiceError(message) {
+        const eyeState = document.getElementById('eye-state-label');
+        if (eyeState) {
+            eyeState.textContent = message;
+            setTimeout(() => { eyeState.textContent = "STATE: IDLE"; }, 4000);
+        }
+    }
+
+    async function transcribeVoiceBlob(blob) {
+        eye.setState('thinking');
+        userInput.placeholder = "Transcribing voice...";
+        try {
+            const resp = await fetch('/api/stt', {
+                method: 'POST',
+                headers: { 'Content-Type': blob.type || 'audio/webm' },
+                body: blob
             });
+            const data = await resp.json().catch(() => ({}));
+            userInput.placeholder = "Direct Astra: 'open browser', 'git status', 'write file'...";
+
+            if (!resp.ok || data.error) {
+                const reason = data.error ? String(data.error) : 'VOICE TRANSCRIPTION FAILED';
+                notifyVoiceError(reason.slice(0, 60).toUpperCase());
+                eye.setState('idle');
+                return;
+            }
+
+            const transcript = (data.transcript || '').trim();
+            if (!transcript) {
+                notifyVoiceError('NO SPEECH DETECTED - TRY AGAIN');
+                eye.setState('idle');
+                return;
+            }
+
+            executePrompt(transcript);
+        } catch (err) {
+            console.debug('Voice transcription request failed:', err);
+            notifyVoiceError('VOICE TRANSCRIPTION FAILED');
+            eye.setState('idle');
         }
     }
 

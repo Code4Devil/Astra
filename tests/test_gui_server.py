@@ -59,6 +59,26 @@ class TestGUIServer(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Astra — Personal AI Operating Runtime", text)
         self.assertIn("eye-canvas", text)
 
+    async def test_hotkey_endpoint(self):
+        status, text = await self._fetch("/api/hotkey/right_ctrl", method="POST")
+        self.assertEqual(status, 200)
+        data = json.loads(text)
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["hotkey"], "Control_R")
+
+        status_poll, text_poll = await self._fetch("/api/hotkey/poll", method="GET")
+        self.assertEqual(status_poll, 200)
+        poll_data = json.loads(text_poll)
+        self.assertGreaterEqual(poll_data["count"], 1)
+
+    async def test_companion_static_served(self):
+        status, text = await self._fetch("/companion.html")
+        self.assertEqual(status, 200)
+        self.assertIn("Astra Floating AI Companion", text)
+        self.assertIn("btn-mode-command", text)
+        self.assertIn("btn-mode-dictate", text)
+        self.assertIn("btn-mode-read", text)
+
 
 if __name__ == "__main__":
     unittest.main()

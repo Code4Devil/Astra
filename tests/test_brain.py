@@ -31,6 +31,21 @@ class TestBrain(unittest.TestCase):
         self.assertEqual(intent_app.domain, "linux")
         self.assertEqual(intent_app.action, "open_app")
 
+        intent_media = engine.parse("play music on spotify")
+        self.assertEqual(intent_media.domain, "linux")
+        self.assertEqual(intent_media.action, "media")
+        self.assertEqual(intent_media.parameters["command"], "play")
+
+        intent_pause = engine.parse("pause spotify")
+        self.assertEqual(intent_pause.domain, "linux")
+        self.assertEqual(intent_pause.action, "media")
+        self.assertEqual(intent_pause.parameters["command"], "pause")
+
+        intent_next = engine.parse("next song")
+        self.assertEqual(intent_next.domain, "linux")
+        self.assertEqual(intent_next.action, "media")
+        self.assertEqual(intent_next.parameters["command"], "next")
+
     def test_planner(self):
         planner = Planner()
         engine = IntentEngine()

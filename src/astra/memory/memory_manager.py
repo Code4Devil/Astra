@@ -4,7 +4,8 @@ Unified Memory Manager for Astra handling 5 distinct memory tiers backed by SQLi
 
 import json
 import sqlite3
-from typing import Any, Dict, List, Optional
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, List, Optional
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -30,8 +31,18 @@ class MemoryManager:
         self.db_path = db_path or config.db_path
         self._init_db()
 
-    def _get_connection(self) -> sqlite3.Connection:
-        return sqlite3.connect(str(self.db_path))
+    @contextmanager
+    def _get_connection(self) -> Iterator[sqlite3.Connection]:
+        """Yields a short-lived SQLite connection and always closes it on exit."""
+        conn = sqlite3.connect(str(self.db_path), timeout=10.0)
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
         with self._get_connection() as conn:

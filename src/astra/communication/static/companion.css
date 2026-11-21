@@ -1,0 +1,597 @@
+/* ==========================================================================
+   Astra Floating AI Companion — Overlay Styles
+   Pixel-Perfect Match with User Reference Image 2
+   ========================================================================== */
+
+:root {
+    --bg-card: #08090d;
+    --bg-card-border: rgba(255, 255, 255, 0.08);
+    --neon-cyan: #00d2ff;
+    --neon-blue: #38bdf8;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --accent-glow: rgba(0, 210, 255, 0.45);
+    --radius-card: 20px;
+    --radius-pill: 999px;
+    --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'Fira Code', monospace;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+html, body.transparent-body {
+    background: transparent !important;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    color: var(--text-primary);
+    width: max-content;
+    height: max-content;
+    margin: 0;
+    padding: 0;
+}
+
+/* Main Container */
+.companion-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px;
+    gap: 8px;
+    width: max-content;
+    margin: 0 auto;
+}
+
+/* ==========================================================================
+   1. Compact Avatar Pill (Image 2 Identity)
+   ========================================================================== */
+.avatar-card {
+    position: relative;
+    width: 310px;
+    min-height: 82px;
+    height: auto;
+    background: #08090d;
+    border: 1px solid var(--bg-card-border);
+    border-radius: var(--radius-card);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8), 0 0 1px rgba(255, 255, 255, 0.15);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 14px 10px 16px;
+    cursor: grab;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    overflow: hidden;
+}
+
+.avatar-card:active {
+    cursor: grabbing;
+}
+
+.avatar-card.active-stream {
+    width: 380px;
+}
+
+.avatar-card.expanded-medium {
+    width: 480px;
+}
+
+.avatar-card.expanded-large {
+    width: 580px;
+}
+
+.avatar-card.expanded-xlarge {
+    width: 660px;
+}
+
+.avatar-card:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85), 0 0 20px rgba(0, 210, 255, 0.15);
+}
+
+/* Discreet hover close button (invisible unless hovered) */
+.mini-close-hover {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.25);
+    font-size: 14px;
+    cursor: pointer;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 0.2s ease, color 0.15s ease;
+    z-index: 5;
+}
+
+.avatar-card:hover .mini-close-hover {
+    opacity: 0.6;
+}
+
+.mini-close-hover:hover {
+    color: #ef4444 !important;
+    opacity: 1 !important;
+}
+
+/* "Only S" Toggle Badge (Top-left of avatar card) */
+.only-s-badge {
+    position: absolute;
+    top: 7px;
+    left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--font-ui);
+    color: rgba(255, 255, 255, 0.38);
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 5;
+    letter-spacing: 0.2px;
+}
+
+.only-s-badge:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.only-s-badge .badge-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+    transition: all 0.2s ease;
+}
+
+.only-s-badge.active {
+    background: rgba(0, 210, 255, 0.12);
+    border-color: rgba(0, 210, 255, 0.45);
+    color: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 210, 255, 0.2);
+}
+
+.only-s-badge.active .badge-dot {
+    background: var(--neon-cyan);
+    box-shadow: 0 0 6px var(--neon-cyan);
+}
+
+/* ==========================================================================
+   2. Robot Face & Glowing Pill Eyes (Centered)
+   ========================================================================== */
+.face-stage {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    height: 28px;
+    pointer-events: none;
+}
+
+.eye {
+    width: 12px;
+    height: 24px;
+    background: #ffffff;
+    border-radius: var(--radius-pill);
+    box-shadow: 0 0 8px #ffffff, 0 0 16px rgba(255, 255, 255, 0.8), 0 0 28px rgba(0, 210, 255, 0.35);
+    transition: transform 0.12s ease-out, background-color 0.3s ease, box-shadow 0.3s ease;
+    animation: eye-breathe 4s infinite ease-in-out;
+}
+
+@keyframes eye-breathe {
+    0%, 100% { transform: scaleY(1); opacity: 0.96; }
+    50% { transform: scaleY(0.92); opacity: 1; }
+}
+
+.eye.blink {
+    animation: eye-blink-anim 0.22s ease-in-out;
+}
+
+@keyframes eye-blink-anim {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(0.08); }
+}
+
+/* Eye States */
+.eye.listening {
+    background: #38bdf8;
+    box-shadow: 0 0 12px #38bdf8, 0 0 25px rgba(56, 189, 248, 0.9);
+    animation: eye-listen 0.6s infinite alternate ease-in-out;
+}
+
+@keyframes eye-listen {
+    0% { transform: scale(1); }
+    100% { transform: scale(1.12); }
+}
+
+.eye.thinking {
+    background: #a855f7;
+    box-shadow: 0 0 12px #a855f7, 0 0 25px rgba(168, 85, 247, 0.9);
+    animation: eye-think 0.8s infinite alternate ease-in-out;
+}
+
+@keyframes eye-think {
+    0% { transform: translateY(0) scaleY(1); }
+    100% { transform: translateY(-3px) scaleY(0.85); }
+}
+
+.eye.speaking {
+    background: #00d2ff;
+    box-shadow: 0 0 14px #00d2ff, 0 0 28px rgba(0, 210, 255, 0.9);
+    animation: eye-speak 0.35s infinite alternate ease-in-out;
+}
+
+@keyframes eye-speak {
+    0% { transform: scaleY(0.85); }
+    100% { transform: scaleY(1.15); }
+}
+
+/* ==========================================================================
+   3. Bottom Action Dock (Image 2)
+   ========================================================================== */
+.avatar-bottom-dock {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 32px;
+    gap: 8px;
+}
+
+/* Dock Left: Stream Text */
+.dock-left-area {
+    display: flex;
+    align-items: flex-start;
+    flex: 1;
+    min-width: 0;
+    margin-right: 6px;
+    gap: 7px;
+}
+
+.dock-speech-stream {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+    width: 100%;
+}
+
+.dock-dots {
+    color: rgba(255, 255, 255, 0.35);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: color 0.3s ease;
+}
+
+.avatar-card.speaking .dock-dots {
+    color: var(--neon-cyan);
+    animation: dots-pulse 0.8s infinite alternate ease-in-out;
+}
+
+@keyframes dots-pulse {
+    0% { opacity: 0.4; }
+    100% { opacity: 1; text-shadow: 0 0 8px var(--neon-cyan); }
+}
+
+.dock-stream-text {
+    font-size: 13px;
+    line-height: 1.45;
+    font-weight: 500;
+    color: #f1f5f9;
+    white-space: pre-wrap;
+    word-break: break-word;
+    letter-spacing: 0.1px;
+    flex: 1;
+    max-height: 380px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.dock-stream-text strong {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.dock-stream-text::-webkit-scrollbar {
+    width: 3px;
+}
+.dock-stream-text::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+}
+
+/* Response Copy Button */
+.copy-response-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 500;
+    font-family: var(--font-ui);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-left: 6px;
+    align-self: flex-start;
+    transition: all 0.2s ease;
+}
+
+.copy-response-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+.copy-response-btn.copied {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.5);
+    color: #10b981;
+}
+
+.copy-response-btn.copied .copy-svg {
+    stroke: #10b981;
+}
+
+/* Blue Audio Bars (Visible during PTT mic hold) */
+.dock-audio-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 16px;
+    padding-left: 2px;
+    margin-top: 2px;
+}
+
+.dock-bar {
+    width: 2.5px;
+    height: 14px;
+    background: var(--neon-cyan);
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--neon-cyan);
+    animation: bar-pulse 0.7s ease-in-out infinite alternate;
+}
+
+.dock-bar.bar-1 { animation-delay: 0.0s; height: 8px; }
+.dock-bar.bar-2 { animation-delay: 0.2s; height: 15px; }
+.dock-bar.bar-3 { animation-delay: 0.4s; height: 11px; }
+.dock-bar.bar-4 { animation-delay: 0.1s; height: 13px; }
+
+@keyframes bar-pulse {
+    0% { transform: scaleY(0.4); opacity: 0.7; }
+    100% { transform: scaleY(1.1); opacity: 1; }
+}
+
+/* Dock Right: The 4 Action Controls */
+.dock-actions-area {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+.control-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.38);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.18s ease, transform 0.15s ease;
+    padding: 0;
+}
+
+.control-btn:hover {
+    color: #ffffff;
+    transform: scale(1.1);
+}
+
+.control-btn.active {
+    color: #ffffff;
+}
+
+.control-btn.chevron-btn {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.control-btn.chevron-btn:hover {
+    color: #ffffff;
+}
+
+.ctrl-svg {
+    width: 15px;
+    height: 15px;
+}
+
+/* ==========================================================================
+   4. Collapsible Prompt Drawer (Triggered by ⌵ Chevron)
+   ========================================================================== */
+.deck, .prompt-deck {
+    width: 100%;
+    max-width: 100%;
+    background: #0d0f17;
+    border: 1px solid var(--bg-card-border);
+    border-radius: 16px;
+    padding: 10px 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.deck.hidden, .prompt-deck.hidden {
+    display: none !important;
+}
+
+.input-wrapper {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 5px 8px;
+    gap: 8px;
+}
+
+.input-wrapper:focus-within {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 210, 255, 0.2);
+}
+
+.prompt-prefix {
+    color: var(--neon-cyan);
+    font-size: 12px;
+}
+
+#companion-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #ffffff;
+    font-size: 12px;
+    font-family: var(--font-ui);
+}
+
+#companion-input::placeholder {
+    color: var(--text-muted);
+}
+
+.send-btn {
+    background: var(--neon-cyan);
+    border: none;
+    border-radius: 6px;
+    color: #000000;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.send-btn:hover {
+    transform: scale(1.05);
+    opacity: 0.9;
+}
+
+.deck-bottom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.deck-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    flex: 1;
+}
+
+/* Drawer "Only S" Switch */
+.drawer-only-s-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    user-select: none;
+    flex-shrink: 0;
+    transition: color 0.15s ease;
+}
+
+.drawer-only-s-switch:hover {
+    color: var(--text-primary);
+}
+
+.drawer-only-s-switch input {
+    display: none;
+}
+
+.drawer-only-s-switch .switch-track {
+    position: relative;
+    width: 24px;
+    height: 13px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.drawer-only-s-switch input:checked + .switch-track {
+    background: var(--neon-cyan);
+    box-shadow: 0 0 8px rgba(0, 210, 255, 0.4);
+}
+
+.drawer-only-s-switch .switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.drawer-only-s-switch input:checked + .switch-track .switch-thumb {
+    transform: translateX(11px);
+}
+
+.mini-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 10px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mini-chip:hover {
+    background: rgba(0, 210, 255, 0.12);
+    border-color: var(--neon-cyan);
+    color: #ffffff;
+}
+
+/* Helpers */
+.hidden {
+    display: none !important;
+}

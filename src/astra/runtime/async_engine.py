@@ -80,13 +80,64 @@ class AsyncAstraEngine:
         self.capability_registry.register(TerminalCapability())
         self.capability_registry.register(IDECapability())
 
+    def _check_immediate_conversational_response(self, perceived_text: str, context: Optional[Dict[str, Any]] = None) -> Optional[str]:
+        """Provides instant articulate persona responses without LLM latency."""
+        low = perceived_text.lower().strip()
+        cleaned_low = low.strip(".!?,")
+
+        # 1. Creator query - strictly acknowledge Kartik Grover
+        if any(w in low for w in ["who made you", "who created you", "who built you", "who programmed you", "who is your creator"]):
+            creator = self.memory_manager.get_profile("creator") or self.memory_manager.get_profile("user_name") or "Kartik Grover"
+            return f"◈ System Origin: I was created and developed by {creator} as a personal AI operating runtime for Linux."
+
+        # 2. Greetings & pleasantries
+        greetings = ["hello", "hi", "hey", "good morning", "good afternoon", "good evening", "greetings"]
+        if any(cleaned_low == g or cleaned_low.startswith(g + " ") or cleaned_low.startswith(g + ",") for g in greetings):
+            user_name = (context.get("user") if context else None) or self.memory_manager.get_profile("user_name") or "Kartik"
+            return f"Hello {user_name}! I am online, listening, and ready to assist you."
+
+        if any(w in low for w in ["how are you", "how's it going", "how are you doing"]):
+            return "I am operating at peak efficiency, ready to assist you with tasks, search the web, or control your system."
+
+        # 3. User Identity & memory recall
+        if any(w in low for w in ["what is my name", "who am i"]):
+            user_name = (context.get("user") if context else None) or self.memory_manager.get_profile("user_name")
+            if user_name and user_name != "User":
+                return f"◈ Memory Recall: Your name is {user_name}."
+            return "◈ Memory: I don't have your name stored yet. Say 'my name is <name>' to store it in your profile!"
+
+        # 4. Astra Identity
+        if any(w in low for w in ["who are you", "what is astra", "what are you"]):
+            return (
+                "◈ ASTRA PERSONAL AI RUNTIME ◈\n\n"
+                "I am Astra, your Personal AI Operating Layer and Runtime for Linux.\n"
+                "I coordinate Perception, Reasoning (Brain), 5-tier Memory, and Capabilities to automate desktop actions, "
+                "search the web, manage git repositories, inspect files, and execute system commands."
+            )
+
+        return None
+
     def _generate_deterministic_response(self, intent: Intent, perceived_text: str, context: Optional[Dict[str, Any]] = None) -> str:
         """Generates rich, articulate answers when local LLM is offline or for direct memory lookups."""
+        immediate = self._check_immediate_conversational_response(perceived_text, context)
+        if immediate:
+            return immediate
+
         low = perceived_text.lower()
 
         if any(w in low for w in ["who made you", "who created you", "who built you"]):
             creator = self.memory_manager.get_profile("creator") or self.memory_manager.get_profile("user_name") or "Kartik Grover"
             return f"◈ System Origin: I was created and developed by {creator} as a personal AI operating runtime for Linux."
+
+        # Greetings & conversational pleasantries
+        greetings = ["hello", "hi", "hey", "good morning", "good afternoon", "good evening", "greetings"]
+        cleaned_low = low.strip(".!?,")
+        if any(cleaned_low == g or cleaned_low.startswith(g + " ") or cleaned_low.startswith(g + ",") for g in greetings):
+            user_name = (context.get("user") if context else None) or self.memory_manager.get_profile("user_name") or "Kartik"
+            return f"Hello {user_name}! I am online, listening, and ready to assist you."
+
+        if any(w in low for w in ["how are you", "how's it going", "how are you doing"]):
+            return "I am operating at peak efficiency, ready to assist you with tasks, search the web, or control your system."
 
         if any(w in low for w in ["what is my name", "who am i"]):
             user_name = (context.get("user") if context else None) or self.memory_manager.get_profile("user_name")
@@ -131,11 +182,7 @@ class AsyncAstraEngine:
                 "• Reasoning: Ask any question (start Ollama with `ollama serve` for full generative LLM chat)."
             )
 
-        return (
-            f"Astra Runtime processed query: '{perceived_text}'.\n\n"
-            f"Domain: {intent.domain} | Action: {intent.action}\n"
-            "Tip: Start local Ollama (`ollama serve`) to enable real-time generative conversational LLM reasoning."
-        )
+        return f"I heard you say: '{perceived_text}'. I am ready for your questions, web searches, Spotify commands, or desktop actions."
 
     def resolve_confirmation(self, request_id: str, approved: bool) -> bool:
         """
@@ -338,7 +385,11 @@ class AsyncAstraEngine:
             else:
                 # General query reasoning / conversational response
                 task.status = TaskStatus.RUNNING
-                if self.llm_client.is_model_ready():
+
+                # Check immediate deterministic persona responses first
+                ai_narrative = self._check_immediate_conversational_response(perceived_text, context) or ""
+
+                if not ai_narrative and await self.llm_client.is_model_ready_async():
                     creator = self.memory_manager.get_profile("creator") or "Kartik Grover"
                     sys_content = (
                         f"You are Astra, a personal AI operating runtime for Linux, created and developed by {creator}.\n"
@@ -407,21 +458,25 @@ class AsyncAstraEngine:
 
             lines = []
             if success_tasks:
-                lines.append(f"◈ Executed action: {intent.domain}.{intent.action}")
                 for st in success_tasks:
                     d = st.get("data")
-                    if isinstance(d, dict):
+                    if isinstance(d, dict) and d.get("message"):
+                        lines.append(str(d["message"]))
+                    elif isinstance(d, dict):
                         for k, v in d.items():
-                            lines.append(f"  • {k}: {v}")
+                            if v:
+                                lines.append(f"{k.replace('_', ' ').capitalize()}: {v}")
                     elif d:
-                        lines.append(f"  • {d}")
+                        lines.append(f"{d}")
+                if not lines:
+                    lines.append(f"Executed action: {intent.domain}.{intent.action}")
 
             if denied_tasks:
-                lines.append(f"⚠ Security clearance denied for {intent.domain}.{intent.action}.")
+                lines.append(f"Security clearance denied for {intent.domain}.{intent.action}.")
 
             if failed_tasks:
                 for ft in failed_tasks:
-                    lines.append(f"✕ Error: {ft.get('error', 'Execution failed')}")
+                    lines.append(f"Execution error: {ft.get('error', 'Execution failed')}")
 
             ai_narrative = "\n".join(lines)
             await self.event_bus.publish(

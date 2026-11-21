@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astra Floating AI Companion</title>
+    <link rel="stylesheet" href="companion.css?v=209">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="transparent-body">
+
+    <!-- MAIN FLOATING ROOT CONTAINER -->
+    <div id="companion-root" class="companion-container">
+        
+        <!-- COMPACT AVATAR PILL (Pixel-Perfect Match with User Reference Image 2) -->
+        <div id="avatar-card" class="avatar-card drag-handle" title="Click & Drag anywhere to reposition Astra">
+            
+            <!-- Only S Mode Toggle Badge -->
+            <button type="button" id="btn-toggle-only-s" class="only-s-badge" title="Only S: Shift Astra only to special Caelestia workspace (Win + S)">
+                <span class="badge-dot"></span>
+                <span class="badge-text">Only S</span>
+            </button>
+
+            <!-- Discreet hover close button -->
+            <button type="button" id="close-widget-btn" class="mini-close-hover" title="Close Companion">&times;</button>
+
+            <!-- THE ROBOT FACE: Two Glowing Pill Eyes -->
+            <div class="face-stage" id="face-stage">
+                <div class="eye eye-left" id="eye-left"></div>
+                <div class="eye eye-right" id="eye-right"></div>
+            </div>
+
+            <!-- BOTTOM ACTION DOCK -->
+            <div class="avatar-bottom-dock">
+                
+                <!-- Left: Inline Speech Stream (•••• Good evening. / Answer) -->
+                <div class="dock-left-area" id="dock-left-area">
+                    <!-- Blue animated audio bars when recording/holding Right Ctrl -->
+                    <div class="dock-audio-bars hidden" id="dock-audio-bars">
+                        <span class="dock-bar bar-1"></span>
+                        <span class="dock-bar bar-2"></span>
+                        <span class="dock-bar bar-3"></span>
+                        <span class="dock-bar bar-4"></span>
+                    </div>
+                    <!-- Inline speech stream with 4 dots (Image 2) -->
+                    <div class="dock-speech-stream" id="dock-speech-stream">
+                        <span class="dock-dots" id="dock-dots">••••</span>
+                        <span class="dock-stream-text" id="dock-stream-text">Ready to serve.</span>
+                        <!-- Copy Response Button (Hidden when idle/recording, visible when response given) -->
+                        <button type="button" id="btn-copy-response" class="copy-response-btn hidden" title="Copy response to clipboard">
+                            <svg class="copy-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span class="copy-label">Copy</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: The 4 Action Controls -->
+                <div class="dock-actions-area">
+                    <!-- Option 1: Command Mode (↖ Cursor Arrow) -->
+                    <button type="button" id="btn-mode-command" class="control-btn active" title="Option 1: Commands & Questions (Web, Spotify, System)">
+                        <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 3l7 18 3-7 7-3L3 3z"/>
+                            <path d="M13 13l6 6"/>
+                        </svg>
+                    </button>
+
+                    <!-- Option 2: Dictation Mode (🎙️ Microphone) -->
+                    <button type="button" id="btn-mode-dictate" class="control-btn" title="Option 2: Dictation (Writes words you speak into open app)">
+                        <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                            <line x1="12" y1="19" x2="12" y2="22"/>
+                            <line x1="8" y1="22" x2="16" y2="22"/>
+                        </svg>
+                    </button>
+
+                    <!-- Option 3: Read Aloud Mode (✏️ Pencil / Vice-Versa) -->
+                    <button type="button" id="btn-mode-read" class="control-btn" title="Option 3: Read Aloud (Speaks highlighted text from open app)">
+                        <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+                        </svg>
+                    </button>
+
+                    <!-- Chevron: Toggle Drawer / Quick Input Deck (⌵) -->
+                    <button type="button" id="btn-toggle-drawer" class="control-btn chevron-btn" title="Toggle Prompt Input & Options">
+                        <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- QUICK PROMPT INPUT DRAWER (Slides out only when clicking ⌵) -->
+        <div id="prompt-deck" class="deck hidden">
+            <form id="companion-form" onsubmit="return false;">
+                <div class="input-wrapper">
+                    <span class="prompt-prefix">◈</span>
+                    <input type="text" id="companion-input" placeholder="Ask Astra or control Spotify..." autocomplete="off" spellcheck="false">
+                    <button type="submit" id="btn-send" class="send-btn" title="Execute">➤</button>
+                </div>
+            </form>
+            <div class="deck-bottom-row">
+                <div class="deck-chips">
+                    <button type="button" class="mini-chip" data-cmd="play music on spotify">🎵 Play Spotify</button>
+                    <button type="button" class="mini-chip" data-cmd="pause spotify">⏸️ Pause</button>
+                    <button type="button" class="mini-chip" data-cmd="next song">⏭️ Next</button>
+                    <button type="button" class="mini-chip" data-cmd="set volume 80">🔊 Vol 80%</button>
+                </div>
+                <label class="drawer-only-s-switch" title="Shift Astra only to special Caelestia workspace (Win + S)">
+                    <input type="checkbox" id="drawer-only-s-input">
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                    <span class="switch-text">Only S</span>
+                </label>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="companion.js?v=209"></script>
+</body>
+</html>

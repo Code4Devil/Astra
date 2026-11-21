@@ -10,16 +10,67 @@ from pathlib import Path
 from typing import Any, AsyncGenerator, Callable, Dict, List, Optional
 import urllib.error
 import urllib.request
+import uuid
 
 from astra.config.config import get_config
 from astra.utils.logging import setup_logger
 
 logger = setup_logger("astra.brain.llm")
 
+# Cloud providers that expose an OpenAI-compatible Whisper transcription endpoint.
+TRANSCRIPTION_MODELS: Dict[str, str] = {
+    "groq": "whisper-large-v3-turbo",
+    "openai": "whisper-1",
+}
+
 
 class LLMUnavailableError(Exception):
     """Raised when the LLM provider cannot be reached."""
     pass
+
+
+def _sniff_audio_format(audio_data: bytes) -> tuple[str, str]:
+    """Best-effort detection of container type for a raw audio payload."""
+    if audio_data.startswith(b"OggS"):
+        return "audio.ogg", "audio/ogg"
+    if audio_data.startswith(b"RIFF"):
+        return "audio.wav", "audio/wav"
+    if audio_data.startswith(b"ID3") or audio_data.startswith(b"\xff\xfb"):
+        return "audio.mp3", "audio/mpeg"
+    if audio_data.startswith(b"\x1aE\xdf\xa3"):
+        return "audio.webm", "audio/webm"
+    # Browsers commonly record WebM/Opus via MediaRecorder.
+    return "audio.webm", "audio/webm"
+
+
+def _encode_multipart(
+    fields: Dict[str, str],
+    file_field: str,
+    filename: str,
+    file_bytes: bytes,
+    content_type: str
+) -> tuple[bytes, str]:
+    """Builds a multipart/form-data body without external dependencies."""
+    boundary = f"----AstraBoundary{uuid.uuid4().hex}"
+    parts: List[bytes] = []
+    for name, value in fields.items():
+        parts.append(
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+                f"{value}\r\n"
+            ).encode("utf-8")
+        )
+    parts.append(
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{file_field}"; filename="{filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode("utf-8")
+    )
+    parts.append(file_bytes)
+    parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), boundary
 
 
 class UnifiedLLMClient:
@@ -59,6 +110,11 @@ class UnifiedLLMClient:
             self.provider = "ollama"
             self.base_url = (base_url or config.ollama_base_url).rstrip("/")
             self.default_model = default_model or config.ollama_model
+
+        # Whisper transcription is only offered by OpenAI-compatible cloud providers.
+        self.transcription_model: Optional[str] = TRANSCRIPTION_MODELS.get(self.provider) if self.is_cloud else None
+        self.transcription_url: Optional[str] = f"{self.base_url}/audio/transcriptions" if self.transcription_model else None
+        self.supports_transcription: bool = bool(self.transcription_url and self.api_key)
 
     def is_available(self) -> bool:
         """Checks if the LLM provider is configured and reachable."""
@@ -106,6 +162,11 @@ class UnifiedLLMClient:
         if self.is_cloud:
             return bool(self.api_key)
         return self.is_available() and self.has_model(model_name)
+
+    async def is_model_ready_async(self, model_name: Optional[str] = None) -> bool:
+        """Asynchronously checks if provider is ready to generate immediately."""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, lambda: self.is_model_ready(model_name))
 
     async def list_models_async(self) -> List[str]:
         loop = asyncio.get_running_loop()
@@ -312,6 +373,47 @@ class UnifiedLLMClient:
 
         if worker_error:
             raise worker_error[0]
+
+    def transcribe_audio(self, audio_data: bytes, language: Optional[str] = None) -> str:
+        """Transcribes raw audio bytes via the provider's Whisper endpoint."""
+        if not audio_data:
+            raise LLMUnavailableError("Empty audio payload received.")
+        if not self.supports_transcription:
+            raise LLMUnavailableError(
+                "Speech-to-text is unavailable for the current provider. "
+                "Configure a Groq or OpenAI API key to enable voice input."
+            )
+
+        filename, content_type = _sniff_audio_format(audio_data)
+        fields: Dict[str, str] = {"model": self.transcription_model or "", "response_format": "json"}
+        if language:
+            fields["language"] = language
+        body, boundary = _encode_multipart(fields, "file", filename, audio_data, content_type)
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": "Astra-Client",
+        }
+        req = urllib.request.Request(self.transcription_url or "", data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return (data.get("text") or "").strip()
+        except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", errors="replace")
+            except Exception:
+                pass
+            raise LLMUnavailableError(f"Transcription failed (HTTP {e.code}): {detail}") from e
+        except Exception as e:
+            raise LLMUnavailableError(f"Transcription error: {e}") from e
+
+    async def transcribe_audio_async(self, audio_data: bytes, language: Optional[str] = None) -> str:
+        """Non-blocking wrapper around :meth:`transcribe_audio`."""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, lambda: self.transcribe_audio(audio_data, language))
 
     async def parse_intent_llm(self, user_query: str) -> Optional[Dict[str, Any]]:
         """Optional LLM intent parsing helper; returns None if offline or invalid."""

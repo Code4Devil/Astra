@@ -48,6 +48,12 @@ def main(args: Optional[List[str]] = None) -> None:
     ui_parser.add_argument("--port", type=int, default=8765, help="Port (default: 8765)")
     ui_parser.add_argument("--no-browser", action="store_true", help="Do not automatically launch browser")
 
+    # Command: float / companion (Native Floating Desktop Overlay Software)
+    float_parser = subparsers.add_parser("float", aliases=["companion"], help="Launch the Native Floating Desktop Companion")
+    float_parser.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
+    float_parser.add_argument("--port", type=int, default=8765, help="Port (default: 8765)")
+    float_parser.add_argument("--silent", "-s", action="store_true", help="Launch silently without audio greeting")
+
     # Command: llm
     llm_parser = subparsers.add_parser("llm", help="Manage and configure local LLM (Ollama)")
     llm_sub = llm_parser.add_subparsers(dest="llm_action", help="LLM sub-actions")
@@ -217,6 +223,13 @@ def main(args: Optional[List[str]] = None) -> None:
             asyncio.run(_run_ui())
         except KeyboardInterrupt:
             print("\nAstra UI server stopped.")
+
+    elif parsed_args.command in ("float", "companion"):
+        from astra.overlay.companion_app import run_companion
+        try:
+            run_companion(host=parsed_args.host, port=parsed_args.port, silent=parsed_args.silent)
+        except KeyboardInterrupt:
+            print("\nAstra Companion stopped.")
 
 
 if __name__ == "__main__":

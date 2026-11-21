@@ -78,11 +78,11 @@ class TTSEngine:
         if not mp3_path.exists():
             return
 
-        for player in ["mpv", "pw-play", "ffplay", "aplay"]:
-            if player == "mpv":
-                cmd = ["mpv", "--no-video", "--really-quiet", str(mp3_path)]
-            elif player == "pw-play":
+        for player in ["pw-play", "mpv", "ffplay", "aplay"]:
+            if player == "pw-play":
                 cmd = ["pw-play", str(mp3_path)]
+            elif player == "mpv":
+                cmd = ["mpv", "--no-video", "--really-quiet", "--no-config", "--script-opts=mpris-enable=no", str(mp3_path)]
             elif player == "ffplay":
                 cmd = ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(mp3_path)]
             else:
@@ -94,3 +94,24 @@ class TTSEngine:
                 break
             except (FileNotFoundError, OSError):
                 continue
+
+    async def speak_system_async(self, text: str) -> float:
+        """Synthesizes text and dispatches audio to Linux desktop speakers. Returns approximate duration in seconds."""
+        cleaned = clean_text_for_speech(text)
+        if not cleaned:
+            return 0.0
+
+        if len(cleaned) > 400:
+            cleaned = cleaned[:400].rsplit(".", 1)[0] + "."
+
+        cache_file = self._get_cache_path(cleaned)
+        if not cache_file.exists():
+            await self.synthesize(cleaned)
+
+        words = cleaned.split()
+        duration_sec = max(1.5, len(words) * 0.35)
+
+        if cache_file.exists() and cache_file.stat().st_size > 0:
+            self.play_system_audio(cache_file)
+
+        return duration_sec

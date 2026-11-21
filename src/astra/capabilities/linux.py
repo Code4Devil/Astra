@@ -4,6 +4,7 @@ Actions: open_app, volume, notifications, bluetooth, brightness
 """
 
 import os
+from pathlib import Path
 import shutil
 import subprocess
 from typing import Any, Dict
@@ -72,6 +73,13 @@ class LinuxCapability(Capability):
             level = str(parameters.get("level", "80")).strip().replace("%", "")
             self._set_brightness(level)
             return CapabilityResult(success=True, data={"brightness_level": level, "status": "updated"})
+
+        # 6. Media Player & Spotify Control (playerctl / spotify)
+        elif action == "media":
+            command = str(parameters.get("command", "play")).strip().lower()
+            query = str(parameters.get("query", "")).strip()
+            result_msg = self._control_media(command, query)
+            return CapabilityResult(success=True, data={"command": command, "query": query, "message": result_msg})
 
         else:
             return CapabilityResult(success=False, error=f"Unknown linux action: '{action}'")
@@ -155,3 +163,58 @@ class LinuxCapability(Capability):
                 subprocess.run(["brightnessctl", "set", f"{level}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
             except Exception as e:
                 logger.debug(f"brightnessctl error: {e}")
+
+    def _control_media(self, command: str, query: str = "") -> str:
+        """Controls Spotify and MPRIS media playback via playerctl and desktop launch."""
+        astra_bin = Path(__file__).resolve().parent.parent.parent.parent / "bin"
+        playerctl_bin = str(astra_bin / "playerctl") if (astra_bin / "playerctl").exists() else (shutil.which("playerctl") or "playerctl")
+
+        # Normalize command
+        cmd_map = {
+            "play": "play",
+            "resume": "play",
+            "start": "play",
+            "pause": "pause",
+            "stop": "pause",
+            "next": "next",
+            "skip": "next",
+            "prev": "previous",
+            "previous": "previous",
+            "toggle": "play-pause",
+            "play-pause": "play-pause",
+        }
+        action = cmd_map.get(command, "play-pause")
+
+        try:
+            # Check if any player or spotify is currently registered
+            res = subprocess.run([playerctl_bin, "-l"], capture_output=True, text=True, check=False)
+            players = res.stdout.strip().splitlines() if res.returncode == 0 else []
+
+            # If playing with a specific search query on Spotify
+            if query and ("spotify" in players or shutil.which("spotify")):
+                import urllib.parse
+                encoded = urllib.parse.quote(query)
+                subprocess.Popen(["spotify", f"--uri=spotify:search:{encoded}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return f"Searching and playing '{query}' on Spotify."
+
+            # If no player is running and command is play, start Spotify
+            if not players and action in ("play", "play-pause"):
+                if shutil.which("spotify"):
+                    subprocess.Popen(["spotify"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    # Allow brief startup window then trigger play
+                    return "Starting Spotify and resuming playback."
+
+            # Dispatch playerctl command
+            pctl_cmd = [playerctl_bin]
+            if any("spotify" in p.lower() for p in players):
+                pctl_cmd.extend(["-p", "spotify"])
+            pctl_cmd.append(action)
+
+            exec_res = subprocess.run(pctl_cmd, capture_output=True, text=True, check=False)
+            if exec_res.returncode == 0:
+                return f"Media {action} executed."
+            else:
+                return f"Media {action} dispatched (player status: {exec_res.stderr.strip() or 'active'})."
+        except Exception as e:
+            logger.error(f"Media control error: {e}")
+            return f"Could not control media: {e}"
