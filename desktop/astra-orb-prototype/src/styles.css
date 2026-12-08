@@ -1,0 +1,608 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #070b14;
+  --panel: rgba(15, 23, 42, 0.72);
+  --line: rgba(148, 163, 184, 0.18);
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #7dd3fc;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1100px 600px at 15% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+    radial-gradient(900px 500px at 110% 15%, rgba(167, 139, 250, 0.12), transparent 55%),
+    var(--bg);
+  color: var(--text);
+}
+
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 36px 28px 24px;
+}
+
+.app__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+h3 {
+  font-size: 13px;
+  margin: 18px 0 8px;
+  color: #cbd5e1;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+code {
+  font-size: 12px;
+  color: #bae6fd;
+  word-break: break-all;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: rgba(15, 23, 42, 0.6);
+  padding: 10px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ghost:hover {
+  border-color: rgba(125, 211, 252, 0.5);
+}
+
+.stage-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: stretch;
+}
+
+.stage {
+  position: relative;
+  border-radius: 28px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.1), transparent 62%),
+    rgba(8, 13, 24, 0.7);
+  overflow: hidden;
+  min-height: 540px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  transition: background 300ms ease;
+}
+
+.stage--transparent {
+  background-color: transparent;
+  background-image:
+    linear-gradient(45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
+
+.stage__hint {
+  position: absolute;
+  left: 20px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  right: 20px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pill {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(2, 6, 23, 0.7);
+  color: #cbd5e1;
+}
+
+.pill--state {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.pill--css {
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.pill--variable {
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #c4b5fd;
+}
+
+.pill--property {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+
+/* ---------------- orb ---------------- */
+
+.orb {
+  position: relative;
+  width: min(100%, 460px);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.orb__scene {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+/* Remove all decorative overlay elements - show only the raw Spline scene */
+.orb__halo,
+.orb__rings,
+.orb__sheen,
+.orb__badge {
+  display: none !important;
+}
+
+.orb__scene canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+/* Watermark cover: hides the "Made with Spline" badge baked into the scene */
+.orb__watermark-cover {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 50%;
+  height: 25%;
+  background: rgba(7, 8, 11, 1);
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Scale up to push the baked-in Spline watermark beyond the .orb bounds */
+.orb__scene {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  overflow: visible;
+  /* Scale up to push the baked-in Spline watermark beyond the .orb bounds */
+  transform: scale(1.08);
+  transform-origin: center center;
+}
+
+.stage[data-click-through] .orb__scene {
+  pointer-events: none;
+}
+
+.orb__halo {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(125, 211, 252, 0.26),
+    rgba(125, 211, 252, 0.05) 55%,
+    transparent 72%
+  );
+  filter: blur(18px);
+  animation: breathe 5.6s ease-in-out infinite;
+  z-index: -1;
+  transition: background 500ms ease, opacity 500ms ease;
+}
+
+.orb__rings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.orb__rings span {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  opacity: 0;
+}
+
+.orb--listening .orb__rings span {
+  animation: ripple 1.9s ease-out infinite;
+}
+
+.orb--listening .orb__rings span:nth-child(2) {
+  animation-delay: 0.9s;
+}
+
+.orb--thinking .orb__rings span {
+  inset: 8%;
+  border-style: dashed;
+  border-color: rgba(167, 139, 250, 0.5);
+  opacity: 1;
+  animation: spin 7s linear infinite;
+}
+
+.orb--speaking .orb__halo {
+  animation: speakpulse 0.9s ease-in-out infinite;
+}
+
+.orb--success .orb__halo {
+  background: radial-gradient(
+    circle,
+    rgba(52, 211, 153, 0.34),
+    transparent 68%
+  );
+}
+
+.orb--success .orb__rings span {
+  border-color: rgba(52, 211, 153, 0.55);
+  animation: flash 900ms ease-out 1;
+}
+
+.orb--error .orb__halo {
+  background: radial-gradient(
+    circle,
+    rgba(251, 113, 133, 0.32),
+    transparent 68%
+  );
+}
+
+.orb--error {
+  animation: nudge 420ms ease-in-out 1;
+}
+
+.orb--sleeping .orb__halo {
+  opacity: 0.28;
+  animation-duration: 10s;
+}
+
+.orb--sleeping .orb__scene {
+  filter: saturate(0.55) brightness(0.72);
+  transition: filter 900ms ease;
+}
+
+.orb__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: inset 0 0 70px rgba(2, 6, 23, 0.55);
+}
+
+.orb__badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: rgba(148, 163, 184, 0.85);
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 8px;
+  pointer-events: none;
+}
+
+.orb__loading,
+.orb__error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: rgba(2, 6, 23, 0.55);
+  border-radius: 50%;
+  padding: 24px;
+}
+
+.orb__error strong {
+  color: #fda4af;
+}
+
+.orb__spinner {
+  width: 18px;
+  height: 18px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 2px solid rgba(125, 211, 252, 0.25);
+  border-top-color: #7dd3fc;
+  animation: spin 0.9s linear infinite;
+}
+
+/* ---------------- controls ---------------- */
+
+.controls {
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  padding: 20px;
+  align-self: start;
+}
+
+.state-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.state-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: rgba(2, 6, 23, 0.4);
+  border-radius: 12px;
+  padding: 9px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.state-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.state-btn.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.state-btn__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.switch {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.switch input {
+  accent-color: #38bdf8;
+  margin-top: 2px;
+}
+
+/* ---------------- inspector ---------------- */
+
+.inspector {
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  padding: 20px;
+}
+
+.inspector__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.inspector__grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 24px;
+}
+
+.table-wrap {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  vertical-align: top;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: #0b1220;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  padding-bottom: 5px;
+}
+
+.list span {
+  color: var(--muted);
+  text-align: right;
+}
+
+.app__footer {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+/* ---------------- motion ---------------- */
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+@keyframes speakpulse {
+  0%,
+  100% {
+    transform: scale(0.98);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+@media (max-width: 900px) {
+  .stage-wrap,
+  .inspector__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stage {
+    min-height: 420px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb__halo,
+  .orb__rings span,
+  .orb--error,
+  .orb__spinner {
+    animation: none !important;
+  }
+}

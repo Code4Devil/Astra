@@ -1,0 +1,19 @@
+[Unit]
+Description=Astra 2.0 Personal AI Daemon
+After=network.target pipewire.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/Desktop/Astra/.venv/bin/python -m astra.daemon
+WorkingDirectory=%h/Desktop/Astra
+Restart=on-failure
+RestartSec=2s
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=%h/Desktop/Astra/src
+LimitNOFILE=65535
+
+[Install]
+WantedBy=default.target

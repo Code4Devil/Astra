@@ -1,41 +1,83 @@
 /**
  * Astra Floating AI Companion — Core Client Controller
- * Pixel-Perfect Match with User Reference Image 2
- * Compact Pill Identity, Zero-Popout Inline Teleprompter, Push-to-Talk (Hold Right Ctrl)
+ * Complete Nixi Feature Suite (heynixi.app)
+ * 
+ * Features:
+ * 01 Push-to-Talk (Right Ctrl & Right Alt) with Live Speech
+ * 02 Quick Tasks Stay Small
+ * 03 Confirmation Guard
+ * 04 & 05 To-Do List & Quick Checklists
+ * 06 Timers in the Notch
+ * 07 Focus Session (Pomodoro) + Break
+ * 08 Stopwatch in the Notch
+ * 09 Keep PC Awake (Caffeine)
+ * 10 Song Controls
+ * 11 Gentle Water Reminder & Tracker
+ * 12 Drop a File onto the Notch (The Shelf)
+ * 13 Volume, Brightness, and Battery in the Notch
+ * 14 Dictate Anywhere with Smart Cleanup (Right Alt)
+ * 15 Take Astra Anywhere (Desktop Dragging)
  */
 
 (function () {
     'use strict';
 
-    // Elements
+    // Core Elements
     const root = document.getElementById('companion-root');
     const avatarCard = document.getElementById('avatar-card');
     const eyeLeft = document.getElementById('eye-left');
     const eyeRight = document.getElementById('eye-right');
     const closeBtn = document.getElementById('close-widget-btn');
 
-    // Action Controls
+    // Mode Buttons
     const btnCommand = document.getElementById('btn-mode-command');
     const btnDictate = document.getElementById('btn-mode-dictate');
-    const btnRead = document.getElementById('btn-mode-read');
+    const btnWrite = document.getElementById('btn-mode-write');
     const btnDrawer = document.getElementById('btn-toggle-drawer');
-    const btnToggleOnlyS = document.getElementById('btn-toggle-only-s');
     const drawerOnlySInput = document.getElementById('drawer-only-s-input');
 
-    // Dock Status & Stream Text
+    // Stream & Notch Indicators
     const dockAudioBars = document.getElementById('dock-audio-bars');
     const dockSpeechStream = document.getElementById('dock-speech-stream');
     const dockStreamText = document.getElementById('dock-stream-text');
     const dockDots = document.getElementById('dock-dots');
     const btnCopyResponse = document.getElementById('btn-copy-response');
+    const notchDropBanner = document.getElementById('notch-drop-banner');
+    const notchTimerPill = document.getElementById('notch-timer-pill');
+    const notchTimerText = document.getElementById('notch-timer-text');
+    const notchCaffeinePill = document.getElementById('notch-caffeine-pill');
 
-    // Quick Prompt Deck
+    // Drawer Deck & Tabs
     const promptDeck = document.getElementById('prompt-deck');
+    const deckTabs = document.querySelectorAll('.deck-tab');
     const companionForm = document.getElementById('companion-form');
     const companionInput = document.getElementById('companion-input');
 
+    // Nixi Feature Controls
+    const btnToggleCaffeine = document.getElementById('btn-toggle-caffeine');
+    const btnLogWater = document.getElementById('btn-log-water');
+    const waterCountDisplay = document.getElementById('water-count-display');
+    const todoForm = document.getElementById('todo-form');
+    const todoInput = document.getElementById('todo-input');
+    const todoList = document.getElementById('todo-list');
+    const todoBadge = document.getElementById('todo-badge');
+    const shelfList = document.getElementById('shelf-list');
+    const shelfBadge = document.getElementById('shelf-badge');
+
+    // Timer Controls
+    const btnFocusStart = document.getElementById('btn-focus-start');
+    const btnStopwatchToggle = document.getElementById('btn-stopwatch-toggle');
+    const btnStopwatchReset = document.getElementById('btn-stopwatch-reset');
+
+    // System Sliders
+    const volSlider = document.getElementById('system-vol-slider');
+    const volValue = document.getElementById('system-vol-value');
+    const brightSlider = document.getElementById('system-bright-slider');
+    const brightValue = document.getElementById('system-bright-value');
+    const batteryDisplay = document.getElementById('system-battery-display');
+
     // State Variables
-    let currentMode = 'command'; // 'command' | 'dictate' | 'read'
+    let currentMode = 'command';
     let isListening = false;
     let isSpeaking = false;
     let isThinking = false;
@@ -43,14 +85,18 @@
     let isOnlyS = localStorage.getItem('astra_only_s') === 'true';
     let currentResponseText = '';
 
-    // --------------------------------------------------------------------------
-    // 1. Default Ambient Status ("Ready to serve.")
-    // --------------------------------------------------------------------------
-    const DEFAULT_STATUS = 'Ready to serve.';
+    // Active Notch Timer / Stopwatch State
+    let activeTimerSec = 0;
+    let timerInterval = null;
+    let timerMode = null; // 'timer' | 'focus' | 'break' | 'stopwatch'
+    let stopwatchSec = 0;
+    let isCaffeineActive = false;
+
+    const DEFAULT_STATUS = 'Ready.';
     dockStreamText.textContent = DEFAULT_STATUS;
 
     // --------------------------------------------------------------------------
-    // 2. Wayland Dynamic Window Resizing Bridge
+    // 1. Wayland Dynamic Window Resizing Bridge
     // --------------------------------------------------------------------------
     let lastSentW = 0;
     let lastSentH = 0;
@@ -60,8 +106,8 @@
             return;
         }
         const rect = root.getBoundingClientRect();
-        const w = Math.max(310, Math.ceil(rect.width) + 16);
-        const h = Math.max(82, Math.ceil(rect.height) + 16);
+        const w = Math.max(300, Math.ceil(rect.width) + 16);
+        const h = Math.max(42, Math.ceil(rect.height) + 12);
         if (Math.abs(w - lastSentW) > 1 || Math.abs(h - lastSentH) > 1) {
             lastSentW = w;
             lastSentH = h;
@@ -83,31 +129,25 @@
     }
 
     if (window.ResizeObserver) {
-        const ro = new ResizeObserver(() => {
-            sendWindowResize();
-        });
+        const ro = new ResizeObserver(() => sendWindowResize());
         ro.observe(root);
         ro.observe(avatarCard);
     }
 
-    avatarCard.addEventListener('transitionend', () => {
-        sendWindowResize();
-    });
+    avatarCard.addEventListener('transitionend', () => sendWindowResize());
 
     // --------------------------------------------------------------------------
-    // 3. Eye State Animations & Blinking
+    // 2. Eye State Animations
     // --------------------------------------------------------------------------
     function setEyeState(state) {
         eyeLeft.classList.remove('speaking', 'listening', 'thinking');
         eyeRight.classList.remove('speaking', 'listening', 'thinking');
-        avatarCard.classList.remove('speaking');
+        avatarCard.classList.remove('speaking', 'listening', 'thinking');
 
         if (state && state !== 'idle') {
             eyeLeft.classList.add(state);
             eyeRight.classList.add(state);
-            if (state === 'speaking') {
-                avatarCard.classList.add('speaking');
-            }
+            avatarCard.classList.add(state);
         }
     }
 
@@ -125,7 +165,7 @@
         if (Math.random() > 0.35) triggerBlink();
     }, 4000);
 
-    // Gaze cursor tracking
+    // Gaze tracking
     window.addEventListener('mousemove', (e) => {
         if (isThinking || isSpeaking) return;
         const rect = avatarCard.getBoundingClientRect();
@@ -133,23 +173,39 @@
         const centerY = rect.top + rect.height / 2;
         const dx = (e.clientX - centerX) / (window.innerWidth / 2);
         const dy = (e.clientY - centerY) / (window.innerHeight / 2);
-        const moveX = Math.max(-3, Math.min(3, dx * 3));
-        const moveY = Math.max(-2, Math.min(2, dy * 2));
+        const moveX = Math.max(-2, Math.min(2, dx * 2));
+        const moveY = Math.max(-1.5, Math.min(1.5, dy * 1.5));
 
         eyeLeft.style.transform = `translate(${moveX}px, ${moveY}px)`;
         eyeRight.style.transform = `translate(${moveX}px, ${moveY}px)`;
     });
 
     // --------------------------------------------------------------------------
-    // 4. Mode Switching (Command, Dictation, Read Aloud)
+    // 3. Nixi Mode Switching
     // --------------------------------------------------------------------------
     async function setMode(mode) {
         currentMode = mode;
         avatarCard.setAttribute('data-mode', mode);
 
-        btnCommand.classList.toggle('active', mode === 'command');
-        btnDictate.classList.toggle('active', mode === 'dictate');
-        btnRead.classList.toggle('active', mode === 'read');
+        if (btnCommand) btnCommand.classList.toggle('active', mode === 'command');
+        if (btnDictate) btnDictate.classList.toggle('active', mode === 'dictate');
+        if (btnWrite) btnWrite.classList.toggle('active', mode === 'write');
+
+        if (mode === 'dictate') {
+            avatarCard.classList.add('mode-dictate');
+            avatarCard.classList.remove('mode-write');
+            showInlineSpeech("Dictate: Hold Right Alt & talk");
+            scheduleDefaultReset(3500);
+        } else if (mode === 'write') {
+            avatarCard.classList.add('mode-write');
+            avatarCard.classList.remove('mode-dictate');
+            showInlineSpeech("Write: Ask for a draft");
+            scheduleDefaultReset(3500);
+        } else {
+            avatarCard.classList.remove('mode-dictate', 'mode-write');
+            showInlineSpeech("Command: Hold Right Ctrl");
+            scheduleDefaultReset(3000);
+        }
 
         try {
             await fetch('/api/mode', {
@@ -158,84 +214,566 @@
                 body: JSON.stringify({ mode: mode })
             });
         } catch (e) { }
-
-        // If Read Aloud clicked directly, trigger reading
-        if (mode === 'read') {
-            triggerReadAloud();
-        }
     }
 
-    btnCommand.addEventListener('click', () => setMode('command'));
-    btnDictate.addEventListener('click', () => setMode('dictate'));
-    btnRead.addEventListener('click', () => setMode('read'));
+    if (btnCommand) btnCommand.addEventListener('click', () => setMode('command'));
+    if (btnDictate) btnDictate.addEventListener('click', () => setMode('dictate'));
+    if (btnWrite) btnWrite.addEventListener('click', () => setMode('write'));
 
-    // Toggle drawer with chevron (⌵)
-    btnDrawer.addEventListener('click', () => {
-        promptDeck.classList.toggle('hidden');
-        if (!promptDeck.classList.contains('hidden')) {
-            companionInput.focus();
-        }
-        notifyWindowResize();
-    });
-
-    // Quick chips in drawer
-    document.querySelectorAll('.mini-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-            const cmd = chip.getAttribute('data-cmd');
-            if (cmd) {
-                promptDeck.classList.add('hidden');
-                notifyWindowResize();
-                executeCommand(cmd);
+    // --------------------------------------------------------------------------
+    // 4. Drawer & Deck Tabs
+    // --------------------------------------------------------------------------
+    if (btnDrawer) {
+        btnDrawer.addEventListener('click', () => {
+            promptDeck.classList.toggle('hidden');
+            if (!promptDeck.classList.contains('hidden')) {
+                companionInput.focus();
+                refreshAllData();
             }
+            notifyWindowResize();
+        });
+    }
+
+    deckTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            const target = tab.getAttribute('data-tab');
+            deckTabs.forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.deck-tab-content').forEach(c => c.classList.remove('active'));
+            tab.classList.add('active');
+            const targetEl = document.getElementById(target);
+            if (targetEl) targetEl.classList.add('active');
+            notifyWindowResize();
         });
     });
 
     // --------------------------------------------------------------------------
-    // 5. Option 3: Read Aloud Mode (Read active app text aloud)
+    // 5. Timers, Focus & Stopwatch in the Notch (Features 06, 07, 08)
     // --------------------------------------------------------------------------
-    async function triggerReadAloud() {
-        setEyeState('thinking');
-        showInlineSpeech("Reading text...");
-        try {
-            const res = await fetch('/api/action/read_active_text');
-            const data = await res.json();
-            const textToRead = (data.text || '').trim();
+    function formatTime(totalSec) {
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
 
-            if (!textToRead) {
-                showInlineSpeech("No text selected");
-                setEyeState('idle');
-                scheduleDefaultReset(3000);
-                return;
+    function startTimer(seconds, label = 'timer') {
+        if (timerInterval) clearInterval(timerInterval);
+        activeTimerSec = seconds;
+        timerMode = label;
+        updateTimerDisplay();
+        notchTimerPill.classList.remove('hidden');
+        notifyWindowResize();
+
+        timerInterval = setInterval(() => {
+            activeTimerSec--;
+            updateTimerDisplay();
+
+            if (activeTimerSec <= 0) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                onTimerFinished();
             }
+        }, 1000);
+    }
 
-            await streamAndSpeak(textToRead);
-        } catch (err) {
-            showInlineSpeech("Could not read text");
-            setEyeState('idle');
-            scheduleDefaultReset(3000);
+    function updateTimerDisplay() {
+        const icon = timerMode === 'focus' ? '🎯' : (timerMode === 'break' ? '☕' : (timerMode === 'stopwatch' ? '⏱️' : '⏱️'));
+        notchTimerPill.querySelector('.pill-icon').textContent = icon;
+        notchTimerText.textContent = formatTime(activeTimerSec);
+    }
+
+    function onTimerFinished() {
+        if (timerMode === 'focus') {
+            // Pomodoro: Focus ends, start 5m break automatically (Feature 07)
+            showInlineSpeech("Focus complete! 5 min break starting.");
+            triggerAlertAudio("Focus session complete. Enjoy your break.");
+            setTimeout(() => {
+                startTimer(300, 'break');
+            }, 3000);
+        } else if (timerMode === 'break') {
+            showInlineSpeech("Break is over! Ready to focus.");
+            triggerAlertAudio("Break is over. Ready to focus.");
+            notchTimerPill.classList.add('hidden');
+            timerMode = null;
+        } else {
+            showInlineSpeech("Timer Done!");
+            triggerAlertAudio("Timer finished.");
+            setTimeout(() => {
+                notchTimerPill.classList.add('hidden');
+                timerMode = null;
+                notifyWindowResize();
+            }, 5000);
         }
     }
 
+    function triggerAlertAudio(text) {
+        fetch('/api/tts/system_play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text })
+        }).catch(() => {});
+    }
+
+    function stopTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
+        timerMode = null;
+        notchTimerPill.classList.add('hidden');
+        if (btnStopwatchToggle) btnStopwatchToggle.textContent = 'Start';
+        notifyWindowResize();
+    }
+
+    notchTimerPill.addEventListener('click', () => {
+        stopTimer();
+        showInlineSpeech("Timer stopped");
+        scheduleDefaultReset(2000);
+    });
+
+    // Quick countdown buttons
+    document.querySelectorAll('[data-timer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const sec = parseInt(btn.getAttribute('data-timer') || '300');
+            startTimer(sec, 'timer');
+            promptDeck.classList.add('hidden');
+            notifyWindowResize();
+        });
+    });
+
+    // Focus Session (25 min)
+    if (btnFocusStart) {
+        btnFocusStart.addEventListener('click', () => {
+            startTimer(1500, 'focus'); // 25 minutes
+            promptDeck.classList.add('hidden');
+            notifyWindowResize();
+        });
+    }
+
+    // Stopwatch (Count up)
+    if (btnStopwatchToggle) {
+        btnStopwatchToggle.addEventListener('click', () => {
+            if (timerInterval && timerMode === 'stopwatch') {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btnStopwatchToggle.textContent = 'Resume';
+            } else {
+                if (timerMode !== 'stopwatch') stopwatchSec = 0;
+                timerMode = 'stopwatch';
+                btnStopwatchToggle.textContent = 'Pause';
+                notchTimerPill.classList.remove('hidden');
+                notifyWindowResize();
+
+                timerInterval = setInterval(() => {
+                    stopwatchSec++;
+                    activeTimerSec = stopwatchSec;
+                    updateTimerDisplay();
+                }, 1000);
+            }
+        });
+    }
+
+    if (btnStopwatchReset) {
+        btnStopwatchReset.addEventListener('click', () => {
+            stopTimer();
+            stopwatchSec = 0;
+        });
+    }
+
     // --------------------------------------------------------------------------
-    // 6. Option 1: Execute Command / Prompt (Inline Display, No Popouts)
+    // 6. Keep PC Awake / Caffeine (Feature 09)
+    // --------------------------------------------------------------------------
+    async function toggleCaffeine() {
+        const nextState = !isCaffeineActive;
+        try {
+            const res = await fetch('/api/nixi/caffeine', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enable: nextState, minutes: 60 })
+            });
+            const data = await res.json();
+            isCaffeineActive = !!data.active;
+            updateCaffeineUI();
+        } catch (e) { }
+    }
+
+    function updateCaffeineUI() {
+        if (btnToggleCaffeine) btnToggleCaffeine.classList.toggle('active', isCaffeineActive);
+        notchCaffeinePill.classList.toggle('hidden', !isCaffeineActive);
+        notifyWindowResize();
+    }
+
+    if (btnToggleCaffeine) btnToggleCaffeine.addEventListener('click', toggleCaffeine);
+    notchCaffeinePill.addEventListener('click', () => {
+        toggleCaffeine();
+        showInlineSpeech("PC sleep restored");
+        scheduleDefaultReset(2000);
+    });
+
+    // --------------------------------------------------------------------------
+    // 7. Water Intake Tracker (Feature 11)
+    // --------------------------------------------------------------------------
+    async function fetchWater() {
+        try {
+            const res = await fetch('/api/nixi/water');
+            const data = await res.json();
+            if (waterCountDisplay) waterCountDisplay.textContent = `${data.count || 0}/${data.target || 8}`;
+        } catch (e) { }
+    }
+
+    if (btnLogWater) {
+        btnLogWater.addEventListener('click', async () => {
+            try {
+                const res = await fetch('/api/nixi/water/log', { method: 'POST' });
+                const data = await res.json();
+                if (waterCountDisplay) waterCountDisplay.textContent = `${data.count || 0}/${data.target || 8}`;
+                showInlineSpeech(`Logged water! 💧 ${data.count}/${data.target}`);
+                scheduleDefaultReset(3000);
+            } catch (e) { }
+        });
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. To-Do List Management (Features 04 & 05)
+    // --------------------------------------------------------------------------
+    async function fetchTodos() {
+        try {
+            const res = await fetch('/api/nixi/todos');
+            const data = await res.json();
+            renderTodos(data.todos || []);
+        } catch (e) { }
+    }
+
+    function renderTodos(todos) {
+        if (!todoList) return;
+        const pendingCount = todos.filter(t => !t.done).length;
+        if (todoBadge) todoBadge.textContent = String(pendingCount);
+
+        if (todos.length === 0) {
+            todoList.innerHTML = '<div class="empty-state">No pending tasks. You\'re all caught up!</div>';
+            return;
+        }
+
+        todoList.innerHTML = '';
+        todos.forEach(item => {
+            const row = document.createElement('div');
+            row.className = `todo-item ${item.done ? 'done' : ''}`;
+            row.innerHTML = `
+                <input type="checkbox" class="todo-checkbox" ${item.done ? 'checked' : ''}>
+                <span class="todo-text">${escapeHtml(item.title)}</span>
+                <button type="button" class="todo-delete-btn" title="Delete">✕</button>
+            `;
+            const cb = row.querySelector('.todo-checkbox');
+            cb.addEventListener('change', async () => {
+                await fetch(`/api/nixi/todos/${item.id}/toggle`, { method: 'POST' });
+                fetchTodos();
+            });
+            const del = row.querySelector('.todo-delete-btn');
+            del.addEventListener('click', async () => {
+                await fetch(`/api/nixi/todos/${item.id}`, { method: 'DELETE' });
+                fetchTodos();
+            });
+            todoList.appendChild(row);
+        });
+        notifyWindowResize();
+    }
+
+    if (todoForm) {
+        todoForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = (todoInput.value || '').trim();
+            if (!title) return;
+            todoInput.value = '';
+            try {
+                await fetch('/api/nixi/todos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title: title })
+                });
+                fetchTodos();
+            } catch (err) { }
+        });
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. Drop a File onto the Notch (The Shelf - Feature 12)
+    // --------------------------------------------------------------------------
+    async function fetchShelf() {
+        try {
+            const res = await fetch('/api/nixi/shelf');
+            const data = await res.json();
+            renderShelf(data.files || []);
+        } catch (e) { }
+    }
+
+    function renderShelf(files) {
+        if (!shelfList) return;
+        if (shelfBadge) shelfBadge.textContent = String(files.length);
+
+        if (files.length === 0) {
+            shelfList.innerHTML = '<div class="empty-state">Shelf is empty. Drag and drop any file onto the notch!</div>';
+            return;
+        }
+
+        shelfList.innerHTML = '';
+        files.forEach(file => {
+            const row = document.createElement('div');
+            row.className = 'shelf-item';
+            row.innerHTML = `
+                <span class="shelf-icon">📄</span>
+                <span class="shelf-name" title="${escapeHtml(file.path)}">${escapeHtml(file.name)}</span>
+                <button type="button" class="shelf-btn copy-shelf-btn" title="Copy Path">Copy</button>
+                <button type="button" class="shelf-btn del-shelf-btn" title="Remove">✕</button>
+            `;
+            row.querySelector('.copy-shelf-btn').addEventListener('click', () => {
+                if (navigator.clipboard) navigator.clipboard.writeText(file.path);
+                showInlineSpeech("Copied path to clipboard");
+                scheduleDefaultReset(2000);
+            });
+            row.querySelector('.del-shelf-btn').addEventListener('click', async () => {
+                await fetch(`/api/nixi/shelf/${file.id}`, { method: 'DELETE' });
+                fetchShelf();
+            });
+            shelfList.appendChild(row);
+        });
+        notifyWindowResize();
+    }
+
+    // Drag and Drop File Handlers on Notch
+    avatarCard.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        avatarCard.classList.add('drag-over');
+        notchDropBanner.classList.remove('hidden');
+        dockStreamText.classList.add('hidden');
+    });
+
+    avatarCard.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        avatarCard.classList.remove('drag-over');
+        notchDropBanner.classList.add('hidden');
+        dockStreamText.classList.remove('hidden');
+    });
+
+    avatarCard.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        avatarCard.classList.remove('drag-over');
+        notchDropBanner.classList.add('hidden');
+        dockStreamText.classList.remove('hidden');
+
+        let droppedPath = '';
+        let droppedName = '';
+
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            const file = e.dataTransfer.files[0];
+            droppedName = file.name;
+            droppedPath = file.path || file.name;
+        } else {
+            const text = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list');
+            if (text) {
+                droppedPath = text.trim().replace(/^file:\/\//, '');
+                droppedName = droppedPath.split('/').pop() || 'Dropped File';
+            }
+        }
+
+        if (droppedPath) {
+            try {
+                await fetch('/api/nixi/shelf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: droppedPath, name: droppedName })
+                });
+                showInlineSpeech(`✓ Added to Shelf: ${droppedName}`);
+                fetchShelf();
+                scheduleDefaultReset(3500);
+            } catch (err) { }
+        }
+    });
+
+    // --------------------------------------------------------------------------
+    // 10. System Quick Glance & Sliders (Feature 13)
+    // --------------------------------------------------------------------------
+    async function fetchSystemGlance() {
+        try {
+            const res = await fetch('/api/nixi/system_glance');
+            const data = await res.json();
+            if (volSlider && data.volume !== undefined) {
+                volSlider.value = data.volume;
+                if (volValue) volValue.textContent = `${data.volume}%`;
+            }
+            if (brightSlider && data.brightness !== undefined) {
+                brightSlider.value = data.brightness;
+                if (brightValue) brightValue.textContent = `${data.brightness}%`;
+            }
+            if (batteryDisplay) {
+                if (data.battery !== null && data.battery !== undefined) {
+                    const icon = data.charging ? '⚡' : '🔋';
+                    batteryDisplay.textContent = `${icon} Battery: ${data.battery}% ${data.charging ? '(Charging)' : ''}`;
+                } else {
+                    batteryDisplay.textContent = '⚡ Connected to AC Power';
+                }
+            }
+        } catch (e) { }
+    }
+
+    if (volSlider) {
+        volSlider.addEventListener('input', () => {
+            if (volValue) volValue.textContent = `${volSlider.value}%`;
+            fetch('/api/nixi/system_control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ control: 'volume', value: volSlider.value })
+            }).catch(() => {});
+        });
+    }
+
+    if (brightSlider) {
+        brightSlider.addEventListener('input', () => {
+            if (brightValue) brightValue.textContent = `${brightSlider.value}%`;
+            fetch('/api/nixi/system_control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ control: 'brightness', value: brightSlider.value })
+            }).catch(() => {});
+        });
+    }
+
+    function refreshAllData() {
+        fetchWater();
+        fetchTodos();
+        fetchShelf();
+        fetchSystemGlance();
+        fetch('/api/nixi/caffeine').then(r => r.json()).then(data => {
+            isCaffeineActive = !!data.active;
+            updateCaffeineUI();
+        }).catch(() => {});
+    }
+
+    // --------------------------------------------------------------------------
+    // 11. Command Execution & Voice Parsing
     // --------------------------------------------------------------------------
     async function executeCommand(query) {
         if (!query || !query.trim()) return;
+        const q = query.trim().toLowerCase();
+
+        // 1. Direct local handlers for quick Nixi features (02: Quick tasks stay small)
+        if (q.startsWith("set timer") || q.startsWith("timer for") || q.startsWith("set a timer")) {
+            const match = q.match(/(\d+)\s*(min|minute|sec|second|hour)/);
+            if (match) {
+                const val = parseInt(match[1]);
+                const unit = match[2];
+                const sec = unit.startsWith('h') ? val * 3600 : (unit.startsWith('s') ? val : val * 60);
+                startTimer(sec, 'timer');
+                showInlineSpeech(`Timer set for ${val} ${unit}`);
+                triggerAlertAudio(`Timer set for ${val} ${unit}`);
+                scheduleDefaultReset(3000);
+                return;
+            }
+        } else if (q.includes("stopwatch")) {
+            if (q.includes("start")) {
+                if (btnStopwatchToggle) btnStopwatchToggle.click();
+                showInlineSpeech("Stopwatch started");
+                return;
+            } else if (q.includes("stop") || q.includes("reset")) {
+                stopTimer();
+                showInlineSpeech("Stopwatch stopped");
+                return;
+            }
+        } else if (q.includes("focus") || q.includes("pomodoro")) {
+            startTimer(1500, 'focus');
+            showInlineSpeech("Focus session started (25m)");
+            triggerAlertAudio("Focus session started for 25 minutes.");
+            scheduleDefaultReset(3000);
+            return;
+        } else if (q.includes("keep pc awake") || q.includes("stay awake") || q.includes("caffeine")) {
+            toggleCaffeine();
+            showInlineSpeech(isCaffeineActive ? "Keeping PC awake" : "PC sleep restored");
+            scheduleDefaultReset(3000);
+            return;
+        } else if (q.startsWith("add to-do") || q.startsWith("add to my to-do") || q.startsWith("add to todo") || q.startsWith("todo ")) {
+            const task = query.replace(/^add (to-do|to my to-do|to todo|todo)\s*(:|-)?\s*/i, '').trim();
+            if (task) {
+                await fetch('/api/nixi/todos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title: task })
+                });
+                fetchTodos();
+                showInlineSpeech(`Added to-do: "${task}"`);
+                scheduleDefaultReset(3000);
+                return;
+            }
+        }
+
+        // 2. Standard Reasoning Engine Turn with Streaming Text + Simultaneous Neural Piper Speech
         setEyeState('thinking');
         showInlineSpeech("Thinking...");
 
         try {
-            const res = await fetch('/api/run', {
+            const response = await fetch('/api/run/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query: query.trim() })
+                body: JSON.stringify({ query: query.trim(), speak: true })
             });
 
-            const data = await res.json();
-            const reply = data.ai_response || data.response || data.result || data.message || "Done.";
+            if (!response.ok || !response.body) {
+                const res = await fetch('/api/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: query.trim() })
+                });
+                const data = await res.json();
+                const reply = data.ai_response || data.response || data.result || data.message || "I'm here.";
+                await streamAndSpeak(reply);
+                return;
+            }
 
-            // Stream and speak response strictly inline
-            await streamAndSpeak(reply);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let accumulatedText = "";
+            let buffer = "";
+            let firstToken = true;
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (line.startsWith('data: ')) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            if (data.delta) {
+                                if (firstToken) {
+                                    setEyeState('speaking');
+                                    firstToken = false;
+                                }
+                                accumulatedText += data.delta;
+                                setBubbleAnswer(accumulatedText);
+                            } else if (data.content && !accumulatedText) {
+                                accumulatedText = data.content;
+                                setBubbleAnswer(accumulatedText);
+                            }
+                        } catch (e) { }
+                    }
+                }
+            }
+
+            if (!accumulatedText) {
+                accumulatedText = "I'm with you.";
+                setBubbleAnswer(accumulatedText);
+            }
+
+            const words = accumulatedText.split(/\s+/).filter(Boolean);
+            const durationSec = Math.max(1.5, words.length * 0.35);
+            setTimeout(() => {
+                setEyeState('idle');
+            }, durationSec * 1000);
+
+            scheduleDefaultReset(18000);
         } catch (err) {
             showInlineSpeech("Error running command");
             setEyeState('idle');
@@ -243,7 +781,7 @@
         }
     }
 
-    // Form submit
+    // Prompt Form Submit
     companionForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const q = companionInput.value.trim();
@@ -256,22 +794,25 @@
     });
 
     // --------------------------------------------------------------------------
-    // 7. Dynamic Expanding Inline Answer & Neural Speech
+    // 12. Dynamic Teleprompter & Speech Streaming
     // --------------------------------------------------------------------------
-    function formatBubbleContent(text) {
+    function escapeHtml(text) {
         if (!text) return '';
-        const escaped = text
+        return String(text)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
+    }
+
+    function formatBubbleContent(text) {
+        if (!text) return '';
+        const escaped = escapeHtml(text);
         return escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
     }
 
     function setBubbleAnswer(text) {
         if (resetTimer) clearTimeout(resetTimer);
         currentResponseText = text;
-        dockAudioBars.classList.add('hidden');
-        dockDots.classList.remove('hidden');
         dockSpeechStream.classList.remove('hidden');
         dockStreamText.innerHTML = formatBubbleContent(text);
         dockStreamText.title = text;
@@ -285,13 +826,13 @@
 
         avatarCard.classList.remove('expanded-medium', 'expanded-large', 'expanded-xlarge', 'active-stream');
         if (text.length > 240) {
-            avatarCard.classList.add('expanded-xlarge'); // 660px wide for long answers
+            avatarCard.classList.add('expanded-xlarge');
         } else if (text.length > 100) {
-            avatarCard.classList.add('expanded-large'); // 580px wide
+            avatarCard.classList.add('expanded-large');
         } else if (text.length > 35) {
-            avatarCard.classList.add('expanded-medium'); // 480px wide
+            avatarCard.classList.add('expanded-medium');
         } else {
-            avatarCard.classList.add('active-stream'); // 380px wide
+            avatarCard.classList.add('active-stream');
         }
         notifyWindowResize();
     }
@@ -303,11 +844,9 @@
         setEyeState('speaking');
         setBubbleAnswer(text);
 
-        // Calculate speech duration
         const words = text.split(/\s+/).filter(Boolean);
         let durationSec = knownDuration || Math.max(1.8, words.length * 0.36);
 
-        // Synthesize & play neural speech if duration not provided by PTT backend
         if (!knownDuration) {
             try {
                 const ttsRes = await fetch('/api/tts/system_play', {
@@ -322,20 +861,13 @@
             } catch (e) { }
         }
 
-        // Keep eyes in speaking mode during audio duration
         await new Promise(r => setTimeout(r, Math.max(800, durationSec * 1000)));
-
-        // When speech finishes, return eyes to idle
         setEyeState('idle');
-
-        // Keep answer visible for 18 seconds before returning to default status
         scheduleDefaultReset(18000);
     }
 
     function showInlineSpeech(text) {
         if (resetTimer) clearTimeout(resetTimer);
-        dockAudioBars.classList.add('hidden');
-        dockDots.classList.remove('hidden');
         dockSpeechStream.classList.remove('hidden');
         dockStreamText.textContent = text;
         dockStreamText.title = text;
@@ -358,9 +890,7 @@
         resetTimer = setTimeout(() => {
             currentResponseText = '';
             if (btnCopyResponse) btnCopyResponse.classList.add('hidden');
-            avatarCard.classList.remove('expanded-medium', 'expanded-large', 'expanded-xlarge', 'active-stream', 'speaking');
-            dockAudioBars.classList.add('hidden');
-            dockDots.classList.remove('hidden');
+            avatarCard.classList.remove('expanded-medium', 'expanded-large', 'expanded-xlarge', 'active-stream', 'speaking', 'listening', 'thinking');
             dockStreamText.textContent = DEFAULT_STATUS;
             dockStreamText.removeAttribute('title');
             notifyWindowResize();
@@ -368,7 +898,7 @@
     }
 
     // --------------------------------------------------------------------------
-    // 8. Push-to-Talk (Hold Right Ctrl) SSE Event Handlers
+    // 13. Push-to-Talk SSE Event Handlers (Right Ctrl & Right Alt)
     // --------------------------------------------------------------------------
     function connectEventStream() {
         try {
@@ -383,34 +913,90 @@
                             isListening = true;
                             if (btnCopyResponse) btnCopyResponse.classList.add('hidden');
                             setEyeState('listening');
-                            dockAudioBars.classList.remove('hidden');
-                            dockDots.classList.add('hidden');
-                            dockSpeechStream.classList.remove('hidden');
-                            dockStreamText.textContent = 'Recording...';
+
+                            const mode = d.mode || currentMode;
+                            if (btnCommand) btnCommand.classList.toggle('active', mode === 'command');
+                            if (btnDictate) btnDictate.classList.toggle('active', mode === 'dictate');
+                            if (btnWrite) btnWrite.classList.toggle('active', mode === 'write');
+
+                            if (mode === 'dictate') {
+                                dockStreamText.textContent = 'Dictating...';
+                                avatarCard.classList.add('mode-dictate');
+                                avatarCard.classList.remove('mode-write');
+                            } else if (mode === 'write') {
+                                dockStreamText.textContent = 'Writing draft...';
+                                avatarCard.classList.add('mode-write');
+                                avatarCard.classList.remove('mode-dictate');
+                            } else {
+                                dockStreamText.textContent = 'Listening...';
+                                avatarCard.classList.remove('mode-dictate', 'mode-write');
+                            }
                             avatarCard.classList.remove('expanded-medium', 'expanded-large', 'expanded-xlarge');
                             avatarCard.classList.add('active-stream');
                             notifyWindowResize();
+
                         } else if (d.action === 'listening_stop') {
                             isListening = false;
                             if (btnCopyResponse) btnCopyResponse.classList.add('hidden');
                             setEyeState('thinking');
-                            dockAudioBars.classList.add('hidden');
-                            dockDots.classList.remove('hidden');
-                            dockSpeechStream.classList.remove('hidden');
-                            dockStreamText.textContent = 'Transcribing...';
+                            const prompt = d.prompt || d.text || (dockStreamText.textContent || '').trim();
+                            if (prompt && !['Listening...', 'Dictating...', 'Writing draft...', 'Transcribing...'].includes(prompt)) {
+                                dockStreamText.textContent = `"${prompt}"`;
+                            } else {
+                                dockStreamText.textContent = 'Thinking...';
+                            }
                             notifyWindowResize();
+
+                        } else if (d.action === 'interim_transcript') {
+                            const interim = d.text || d.prompt || '';
+                            if (interim) {
+                                dockSpeechStream.classList.remove('hidden');
+                                dockStreamText.textContent = interim;
+                                dockStreamText.title = interim;
+                                avatarCard.classList.remove('expanded-medium', 'expanded-large', 'expanded-xlarge', 'active-stream');
+                                if (interim.length > 240) {
+                                    avatarCard.classList.add('expanded-xlarge');
+                                } else if (interim.length > 100) {
+                                    avatarCard.classList.add('expanded-large');
+                                } else if (interim.length > 35) {
+                                    avatarCard.classList.add('expanded-medium');
+                                } else {
+                                    avatarCard.classList.add('active-stream');
+                                }
+                                notifyWindowResize();
+                            }
+
+                        } else if (d.action === 'transcript') {
+                            showInlineSpeech(`"${d.prompt}"`);
+                            setEyeState('thinking');
+
+                        } else if (d.action === 'stream_token') {
+                            const fullText = d.text || '';
+                            if (fullText) {
+                                setEyeState('speaking');
+                                setBubbleAnswer(fullText);
+                                notifyWindowResize();
+                            }
+
                         } else if (d.action === 'dictated') {
-                            showInlineSpeech(`Dictated: "${d.typed}"`);
+                            const typed = d.typed || '';
+                            showInlineSpeech(`✓ Dictated: "${typed}"`);
                             setEyeState('idle');
-                            scheduleDefaultReset(5000);
+                            scheduleDefaultReset(4000);
+
                         } else if (d.action === 'reply') {
-                            streamAndSpeak(d.response, d.duration);
+                            setEyeState('speaking');
+                            setBubbleAnswer(d.response);
+                            const words = (d.response || '').split(/\s+/).filter(Boolean);
+                            const durSec = d.duration || Math.max(1.5, words.length * 0.35);
+                            setTimeout(() => {
+                                setEyeState('idle');
+                            }, Math.max(800, durSec * 1000));
+                            scheduleDefaultReset(18000);
+
                         } else if (d.action === 'no_speech') {
                             setEyeState('idle');
                             if (btnCopyResponse) btnCopyResponse.classList.add('hidden');
-                            dockAudioBars.classList.add('hidden');
-                            dockDots.classList.remove('hidden');
-                            dockSpeechStream.classList.remove('hidden');
                             dockStreamText.textContent = DEFAULT_STATUS;
                             dockStreamText.removeAttribute('title');
                             avatarCard.classList.remove('expanded-medium', 'expanded-large', 'expanded-xlarge', 'active-stream');
@@ -419,18 +1005,24 @@
                     }
                 } catch (err) { }
             };
+            evtSource.onerror = () => {
+                try { evtSource.close(); } catch (e) { }
+                setTimeout(connectEventStream, 2000);
+            };
         } catch (e) { }
     }
 
     // --------------------------------------------------------------------------
-    // 9. Window Dragging, Keyboard & Close Handlers
+    // 14. Dragging & Hotkey Listeners (Right Ctrl & Right Alt)
     // --------------------------------------------------------------------------
-    closeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.astra) {
-            window.webkit.messageHandlers.astra.postMessage({ action: 'close' });
-        }
-    });
+    if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.astra) {
+                window.webkit.messageHandlers.astra.postMessage({ action: 'close' });
+            }
+        });
+    }
 
     avatarCard.addEventListener('mousedown', (e) => {
         if (e.target.closest('button') || e.target.closest('input')) return;
@@ -439,47 +1031,45 @@
         }
     });
 
-    // Local window key handlers (Hold Right Ctrl)
     let localCtrlDown = false;
+    let localAltDown = false;
+
     window.addEventListener('keydown', (e) => {
         if (e.code === 'ControlRight' && !localCtrlDown) {
             localCtrlDown = true;
             fetch('/api/hotkey/right_ctrl?state=down', { method: 'POST' }).catch(() => {});
         }
+        if (e.code === 'AltRight' && !localAltDown) {
+            localAltDown = true;
+            fetch('/api/hotkey/right_alt?state=down', { method: 'POST' }).catch(() => {});
+        }
     });
+
     window.addEventListener('keyup', (e) => {
         if (e.code === 'ControlRight' && localCtrlDown) {
             localCtrlDown = false;
             fetch('/api/hotkey/right_ctrl?state=up', { method: 'POST' }).catch(() => {});
         }
+        if (e.code === 'AltRight' && localAltDown) {
+            localAltDown = false;
+            fetch('/api/hotkey/right_alt?state=up', { method: 'POST' }).catch(() => {});
+        }
     });
 
     // --------------------------------------------------------------------------
-    // 10. "Only S" Special Caelestia Workspace Toggle & Response Copy Handlers
+    // 15. Only S & Response Copy
     // --------------------------------------------------------------------------
     function setOnlySMode(enabled) {
         isOnlyS = !!enabled;
         localStorage.setItem('astra_only_s', isOnlyS ? 'true' : 'false');
+        if (drawerOnlySInput) drawerOnlySInput.checked = isOnlyS;
 
-        if (btnToggleOnlyS) {
-            btnToggleOnlyS.classList.toggle('active', isOnlyS);
-            btnToggleOnlyS.title = isOnlyS
-                ? 'Only S is ON: Astra is active only on Caelestia workspace (Win + S)'
-                : 'Only S is OFF: Astra floats across all workspaces. Click to limit to Win + S';
-        }
-        if (drawerOnlySInput) {
-            drawerOnlySInput.checked = isOnlyS;
-        }
-
-        // Notify Wayland compositor via WebKit native bridge
         if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.astra) {
             window.webkit.messageHandlers.astra.postMessage({
                 action: 'workspace_mode',
                 only_s: isOnlyS
             });
         }
-
-        // Notify server backend API
         fetch('/api/overlay/workspace_mode', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -487,48 +1077,28 @@
         }).catch(() => {});
     }
 
-    if (btnToggleOnlyS) {
-        btnToggleOnlyS.addEventListener('click', (e) => {
-            e.stopPropagation();
-            setOnlySMode(!isOnlyS);
-        });
-    }
-
     if (drawerOnlySInput) {
-        drawerOnlySInput.addEventListener('change', () => {
-            setOnlySMode(drawerOnlySInput.checked);
-        });
+        drawerOnlySInput.addEventListener('change', () => setOnlySMode(drawerOnlySInput.checked));
     }
 
-    // Response Copy Button
     if (btnCopyResponse) {
         btnCopyResponse.addEventListener('click', async (e) => {
             e.stopPropagation();
             if (!currentResponseText) return;
-
-            // 1. Browser clipboard API
             try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     await navigator.clipboard.writeText(currentResponseText);
                 }
             } catch (err) { }
-
-            // 2. WebKit native Wayland wl-copy bridge
             if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.astra) {
-                window.webkit.messageHandlers.astra.postMessage({
-                    action: 'copy',
-                    text: currentResponseText
-                });
+                window.webkit.messageHandlers.astra.postMessage({ action: 'copy', text: currentResponseText });
             }
-
-            // 3. Backend HTTP fallback
             fetch('/api/action/copy_text', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ text: currentResponseText })
             }).catch(() => {});
 
-            // Visual feedback
             btnCopyResponse.classList.add('copied');
             const lbl = btnCopyResponse.querySelector('.copy-label');
             if (lbl) lbl.textContent = 'Copied!';
@@ -539,13 +1109,23 @@
         });
     }
 
-    // Apply saved "Only S" mode state on startup
-    if (isOnlyS) {
-        setOnlySMode(true);
-    }
+    // Quick chips in drawer
+    document.querySelectorAll('.mini-chip[data-cmd]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const cmd = chip.getAttribute('data-cmd');
+            if (cmd) {
+                promptDeck.classList.add('hidden');
+                notifyWindowResize();
+                executeCommand(cmd);
+            }
+        });
+    });
 
-    // Connect SSE and notify initial size
+    if (isOnlyS) setOnlySMode(true);
+
+    // Initial setup
     connectEventStream();
+    refreshAllData();
     setTimeout(notifyWindowResize, 150);
 
 })();

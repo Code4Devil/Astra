@@ -1,18 +1,22 @@
 /* ==========================================================================
-   Astra Floating AI Companion — Overlay Styles
-   Pixel-Perfect Match with User Reference Image 2
+   Astra AI Companion — Minimal Top Notch / Dynamic Island Theme
+   Dark glass surface, single calm accent, flush to the screen top edge.
    ========================================================================== */
 
 :root {
-    --bg-card: #08090d;
-    --bg-card-border: rgba(255, 255, 255, 0.08);
-    --neon-cyan: #00d2ff;
-    --neon-blue: #38bdf8;
-    --text-primary: #f8fafc;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
-    --accent-glow: rgba(0, 210, 255, 0.45);
-    --radius-card: 20px;
+    --bg-notch: rgba(8, 9, 12, 0.92);
+    --border-notch: rgba(255, 255, 255, 0.08);
+    --accent: #7aa2f7;
+    --accent-soft: rgba(122, 162, 247, 0.16);
+    --neon-cyan: #7aa2f7;
+    --neon-blue: #7aa2f7;
+    --neon-purple: #a79bf5;
+    --neon-green: #6ee7b7;
+    --text-primary: #eceef3;
+    --text-secondary: #a2abb8;
+    --text-muted: #6a7280;
+    --accent-glow: rgba(122, 162, 247, 0.22);
+    --radius-bottom: 22px;
     --radius-pill: 999px;
     --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'Fira Code', monospace;
@@ -37,167 +41,134 @@ html, body.transparent-body {
     padding: 0;
 }
 
-/* Main Container */
+/* Root Container */
 .companion-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 6px;
+    padding: 0 0 10px 0;
     gap: 8px;
     width: max-content;
+    max-width: 100vw;
     margin: 0 auto;
 }
 
 /* ==========================================================================
-   1. Compact Avatar Pill (Image 2 Identity)
+   1. The Top Notch (Dynamic Island)
    ========================================================================== */
-.avatar-card {
+.notch-card {
     position: relative;
-    width: 310px;
-    min-height: 82px;
+    width: min(310px, 96vw);
+    min-height: 40px;
     height: auto;
-    background: #08090d;
-    border: 1px solid var(--bg-card-border);
-    border-radius: var(--radius-card);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8), 0 0 1px rgba(255, 255, 255, 0.15);
+    background: var(--bg-notch);
+    border: 1px solid var(--border-notch);
+    border-top: none;
+    border-radius: 0 0 var(--radius-bottom) var(--radius-bottom);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     justify-content: space-between;
-    padding: 10px 14px 10px 16px;
+    padding: 6px 14px;
+    gap: 12px;
     cursor: grab;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease, border-radius 0.25s ease;
     overflow: hidden;
 }
 
-.avatar-card:active {
+.notch-card:active {
     cursor: grabbing;
 }
 
-.avatar-card.active-stream {
-    width: 380px;
+/* Dragged onto Desktop Mode (Take Astra Anywhere - Feature 15) */
+.notch-card.floating-pill {
+    border-top: 1px solid var(--border-notch);
+    border-radius: 24px;
+    margin-top: 8px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.95), 0 0 15px rgba(255, 255, 255, 0.1);
 }
 
-.avatar-card.expanded-medium {
-    width: 480px;
+/* File Drag & Drop Hover State (Feature 12) */
+.notch-card.drag-over {
+    border-color: var(--accent-line, rgba(122, 162, 247, 0.34));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--accent-soft);
+    background: #0b0f17;
 }
 
-.avatar-card.expanded-large {
-    width: 580px;
-}
-
-.avatar-card.expanded-xlarge {
-    width: 660px;
-}
-
-.avatar-card:hover {
-    border-color: rgba(255, 255, 255, 0.16);
-    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85), 0 0 20px rgba(0, 210, 255, 0.15);
-}
-
-/* Discreet hover close button (invisible unless hovered) */
-.mini-close-hover {
-    position: absolute;
-    top: 6px;
-    right: 8px;
-    background: transparent;
-    border: none;
-    color: rgba(255, 255, 255, 0.25);
-    font-size: 14px;
-    cursor: pointer;
-    line-height: 1;
-    opacity: 0;
-    transition: opacity 0.2s ease, color 0.15s ease;
-    z-index: 5;
-}
-
-.avatar-card:hover .mini-close-hover {
-    opacity: 0.6;
-}
-
-.mini-close-hover:hover {
-    color: #ef4444 !important;
-    opacity: 1 !important;
-}
-
-/* "Only S" Toggle Badge (Top-left of avatar card) */
-.only-s-badge {
-    position: absolute;
-    top: 7px;
-    left: 10px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 10px;
+.notch-drop-banner {
+    color: var(--accent);
     font-weight: 600;
-    font-family: var(--font-ui);
-    color: rgba(255, 255, 255, 0.38);
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    z-index: 5;
-    letter-spacing: 0.2px;
+    font-size: 13px;
+    animation: pulse 1s infinite alternate;
 }
 
-.only-s-badge:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.22);
-    color: rgba(255, 255, 255, 0.85);
+/* Dynamic Width Expansion based on speech content (clamped to the viewport) */
+.notch-card.active-stream {
+    width: min(390px, 96vw);
 }
 
-.only-s-badge .badge-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.25);
-    transition: all 0.2s ease;
+.notch-card.expanded-medium {
+    width: min(490px, 96vw);
 }
 
-.only-s-badge.active {
-    background: rgba(0, 210, 255, 0.12);
-    border-color: rgba(0, 210, 255, 0.45);
-    color: var(--neon-cyan);
-    box-shadow: 0 0 10px rgba(0, 210, 255, 0.2);
+.notch-card.expanded-large {
+    width: min(590px, 96vw);
 }
 
-.only-s-badge.active .badge-dot {
-    background: var(--neon-cyan);
-    box-shadow: 0 0 6px var(--neon-cyan);
+.notch-card.expanded-xlarge {
+    width: min(690px, 96vw);
+}
+
+.notch-card:hover {
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.18));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+/* Mode Highlights */
+.notch-card[data-mode="dictate"],
+.notch-card.mode-dictate {
+    border-color: var(--accent-soft);
+}
+
+.notch-card[data-mode="write"],
+.notch-card.mode-write {
+    border-color: rgba(167, 155, 245, 0.28);
 }
 
 /* ==========================================================================
-   2. Robot Face & Glowing Pill Eyes (Centered)
+   2. Notch Left: Glowing Pill Eyes
    ========================================================================== */
-.face-stage {
-    position: absolute;
-    top: 14px;
-    left: 50%;
-    transform: translateX(-50%);
+.notch-left {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    height: 28px;
-    pointer-events: none;
+    flex-shrink: 0;
+}
+
+.face-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 20px;
 }
 
 .eye {
-    width: 12px;
-    height: 24px;
+    width: 5px;
+    height: 14px;
     background: #ffffff;
     border-radius: var(--radius-pill);
-    box-shadow: 0 0 8px #ffffff, 0 0 16px rgba(255, 255, 255, 0.8), 0 0 28px rgba(0, 210, 255, 0.35);
-    transition: transform 0.12s ease-out, background-color 0.3s ease, box-shadow 0.3s ease;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
+    transition: transform 0.12s ease-out, background-color 0.25s ease, box-shadow 0.25s ease;
     animation: eye-breathe 4s infinite ease-in-out;
 }
 
 @keyframes eye-breathe {
-    0%, 100% { transform: scaleY(1); opacity: 0.96; }
-    50% { transform: scaleY(0.92); opacity: 1; }
+    0%, 100% { transform: scaleY(1); opacity: 0.95; }
+    50% { transform: scaleY(0.9); opacity: 1; }
 }
 
 .eye.blink {
@@ -206,271 +177,366 @@ html, body.transparent-body {
 
 @keyframes eye-blink-anim {
     0%, 100% { transform: scaleY(1); }
-    50% { transform: scaleY(0.08); }
+    50% { transform: scaleY(0.1); }
 }
 
 /* Eye States */
 .eye.listening {
-    background: #38bdf8;
-    box-shadow: 0 0 12px #38bdf8, 0 0 25px rgba(56, 189, 248, 0.9);
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
     animation: eye-listen 0.6s infinite alternate ease-in-out;
 }
 
 @keyframes eye-listen {
     0% { transform: scale(1); }
-    100% { transform: scale(1.12); }
+    100% { transform: scale(1.15); }
 }
 
 .eye.thinking {
-    background: #a855f7;
-    box-shadow: 0 0 12px #a855f7, 0 0 25px rgba(168, 85, 247, 0.9);
+    background: var(--neon-purple);
+    box-shadow: 0 0 10px var(--neon-purple);
     animation: eye-think 0.8s infinite alternate ease-in-out;
 }
 
 @keyframes eye-think {
     0% { transform: translateY(0) scaleY(1); }
-    100% { transform: translateY(-3px) scaleY(0.85); }
+    100% { transform: translateY(-2px) scaleY(0.85); }
 }
 
 .eye.speaking {
-    background: #00d2ff;
-    box-shadow: 0 0 14px #00d2ff, 0 0 28px rgba(0, 210, 255, 0.9);
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
     animation: eye-speak 0.35s infinite alternate ease-in-out;
 }
 
 @keyframes eye-speak {
     0% { transform: scaleY(0.85); }
-    100% { transform: scaleY(1.15); }
+    100% { transform: scaleY(1.2); }
 }
 
 /* ==========================================================================
-   3. Bottom Action Dock (Image 2)
+   3. Notch Center: Active Teleprompter / Text Stream & Pills
    ========================================================================== */
-.avatar-bottom-dock {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    width: 100%;
-    margin-top: 32px;
-    gap: 8px;
-}
-
-/* Dock Left: Stream Text */
-.dock-left-area {
-    display: flex;
-    align-items: flex-start;
+.notch-center {
     flex: 1;
     min-width: 0;
-    margin-right: 6px;
-    gap: 7px;
-}
-
-.dock-speech-stream {
     display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    min-width: 0;
-    width: 100%;
+    align-items: center;
+    overflow: hidden;
 }
 
-.dock-dots {
-    color: rgba(255, 255, 255, 0.35);
+.notch-text-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Notch Live Pills (Timers, Caffeine) */
+.notch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    color: #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.notch-pill:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.notch-pill .pill-icon {
+    font-size: 10px;
+}
+
+.notch-dots {
+    color: var(--neon-cyan);
     font-size: 11px;
     letter-spacing: 1.5px;
     font-weight: 700;
     flex-shrink: 0;
-    margin-top: 2px;
-    transition: color 0.3s ease;
 }
 
-.avatar-card.speaking .dock-dots {
-    color: var(--neon-cyan);
-    animation: dots-pulse 0.8s infinite alternate ease-in-out;
-}
-
-@keyframes dots-pulse {
-    0% { opacity: 0.4; }
-    100% { opacity: 1; text-shadow: 0 0 8px var(--neon-cyan); }
-}
-
-.dock-stream-text {
-    font-size: 13px;
-    line-height: 1.45;
+.notch-text {
+    font-size: 13.5px;
     font-weight: 500;
-    color: #f1f5f9;
-    white-space: pre-wrap;
-    word-break: break-word;
-    letter-spacing: 0.1px;
-    flex: 1;
-    max-height: 380px;
-    overflow-y: auto;
-    padding-right: 4px;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.1px;
+    line-height: 1.35;
 }
 
-.dock-stream-text strong {
-    color: #ffffff;
+.notch-card.expanded-large .notch-text,
+.notch-card.expanded-xlarge .notch-text {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.notch-text strong {
+    color: var(--accent);
     font-weight: 600;
 }
 
-.dock-stream-text::-webkit-scrollbar {
-    width: 3px;
-}
-.dock-stream-text::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
-}
-
-/* Response Copy Button */
+/* Copy Response Button */
 .copy-response-btn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 6px;
-    padding: 2px 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 2px 7px;
+    color: var(--text-secondary);
     font-size: 10px;
-    font-weight: 500;
-    font-family: var(--font-ui);
-    color: var(--text-muted);
+    font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
-    margin-left: 6px;
-    align-self: flex-start;
-    transition: all 0.2s ease;
+    transition: all 0.15s ease;
 }
 
 .copy-response-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.18);
     color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.3);
 }
 
 .copy-response-btn.copied {
-    background: rgba(16, 185, 129, 0.15);
-    border-color: rgba(16, 185, 129, 0.5);
-    color: #10b981;
+    background: rgba(110, 231, 183, 0.16);
+    border-color: rgba(110, 231, 183, 0.4);
+    color: var(--neon-green);
 }
 
-.copy-response-btn.copied .copy-svg {
-    stroke: #10b981;
-}
-
-/* Blue Audio Bars (Visible during PTT mic hold) */
-.dock-audio-bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    height: 16px;
-    padding-left: 2px;
-    margin-top: 2px;
-}
-
-.dock-bar {
-    width: 2.5px;
-    height: 14px;
-    background: var(--neon-cyan);
-    border-radius: 2px;
-    box-shadow: 0 0 6px var(--neon-cyan);
-    animation: bar-pulse 0.7s ease-in-out infinite alternate;
-}
-
-.dock-bar.bar-1 { animation-delay: 0.0s; height: 8px; }
-.dock-bar.bar-2 { animation-delay: 0.2s; height: 15px; }
-.dock-bar.bar-3 { animation-delay: 0.4s; height: 11px; }
-.dock-bar.bar-4 { animation-delay: 0.1s; height: 13px; }
-
-@keyframes bar-pulse {
-    0% { transform: scaleY(0.4); opacity: 0.7; }
-    100% { transform: scaleY(1.1); opacity: 1; }
-}
-
-/* Dock Right: The 4 Action Controls */
-.dock-actions-area {
+/* ==========================================================================
+   4. Notch Right: Waveform Bars & Controls
+   ========================================================================== */
+.notch-right {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 8px;
     flex-shrink: 0;
 }
 
-.control-btn {
+.waveform-bars {
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 18px;
+    padding: 0 2px;
+}
+
+.wave-bar {
+    width: 2px;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 2px;
+    transition: height 0.15s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.wave-bar.bar-1 { height: 12px; }
+.wave-bar.bar-2 { height: 7px; }
+.wave-bar.bar-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+}
+.wave-bar.bar-3 { height: 9px; }
+.wave-bar.bar-4 { height: 14px; }
+
+/* Active Audio Waveform Animation */
+.notch-card.listening .wave-bar,
+.notch-card.speaking .wave-bar {
+    animation: wavePulse 0.75s ease-in-out infinite alternate;
+}
+
+.notch-card.listening .wave-bar {
+    background: var(--accent);
+    box-shadow: 0 0 4px var(--accent);
+}
+
+.notch-card.speaking .wave-bar {
+    background: var(--accent);
+    box-shadow: 0 0 4px var(--accent);
+}
+
+.notch-card.mode-dictate .wave-bar {
+    background: var(--accent);
+}
+
+.notch-card.mode-write .wave-bar {
+    background: var(--neon-purple);
+}
+
+@keyframes wavePulse {
+    0% { transform: scaleY(0.4); opacity: 0.6; }
+    50% { transform: scaleY(1.4); opacity: 1; }
+    100% { transform: scaleY(0.6); opacity: 0.8; }
+}
+
+.wave-bar.bar-1 { animation-delay: 0.0s; }
+.wave-bar.bar-2 { animation-delay: 0.2s; }
+.wave-bar.bar-3 { animation-delay: 0.35s; }
+.wave-bar.bar-4 { animation-delay: 0.15s; }
+
+/* Notch Mode Controls */
+.notch-mode-actions {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.notch-btn {
     width: 26px;
     height: 26px;
     border-radius: 50%;
     background: transparent;
     border: none;
-    color: rgba(255, 255, 255, 0.38);
-    display: inline-flex;
+    color: rgba(255, 255, 255, 0.45);
+    display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: color 0.18s ease, transform 0.15s ease;
-    padding: 0;
+    transition: all 0.15s ease;
 }
 
-.control-btn:hover {
+.notch-btn:hover {
     color: #ffffff;
-    transform: scale(1.1);
+    background: rgba(255, 255, 255, 0.1);
 }
 
-.control-btn.active {
+.notch-btn.active {
     color: #ffffff;
+    background: rgba(255, 255, 255, 0.15);
 }
 
-.control-btn.chevron-btn {
-    color: rgba(255, 255, 255, 0.55);
+.notch-btn .ctrl-svg {
+    width: 14px;
+    height: 14px;
 }
 
-.control-btn.chevron-btn:hover {
-    color: #ffffff;
+/* Close hover button */
+.mini-close-hover {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.2);
+    font-size: 13px;
+    cursor: pointer;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 0.2s ease, color 0.15s ease;
+    z-index: 10;
 }
 
-.ctrl-svg {
-    width: 15px;
-    height: 15px;
+.notch-card:hover .mini-close-hover {
+    opacity: 0.6;
+}
+
+.mini-close-hover:hover {
+    color: #ef4444 !important;
+    opacity: 1 !important;
 }
 
 /* ==========================================================================
-   4. Collapsible Prompt Drawer (Triggered by ⌵ Chevron)
+   5. Nixi Feature Deck (Drawer with Tabs)
    ========================================================================== */
-.deck, .prompt-deck {
-    width: 100%;
-    max-width: 100%;
-    background: #0d0f17;
-    border: 1px solid var(--bg-card-border);
-    border-radius: 16px;
-    padding: 10px 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+.deck {
+    width: min(420px, 96vw);
+    background: rgba(10, 11, 15, 0.9);
+    border: 1px solid var(--border-notch);
+    border-radius: var(--radius-bottom);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    gap: 10px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    transition: all 0.2s ease;
 }
 
-.deck.hidden, .prompt-deck.hidden {
-    display: none !important;
+/* Deck Tab Navigation */
+.deck-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 8px;
 }
 
+.deck-tab {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 8px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.15s ease;
+}
+
+.deck-tab:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.deck-tab.active {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+    font-weight: 600;
+}
+
+.tab-badge {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 1px 5px;
+    font-size: 9px;
+}
+
+.deck-tab-content {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.deck-tab-content.active {
+    display: flex;
+}
+
+/* Form Input Wrapper */
 .input-wrapper {
     display: flex;
     align-items: center;
     background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 10px;
-    padding: 5px 8px;
+    padding: 4px 8px;
     gap: 8px;
-}
-
-.input-wrapper:focus-within {
-    border-color: var(--neon-cyan);
-    box-shadow: 0 0 10px rgba(0, 210, 255, 0.2);
 }
 
 .prompt-prefix {
     color: var(--neon-cyan);
-    font-size: 12px;
+    font-size: 11px;
 }
 
 #companion-input {
@@ -479,12 +545,12 @@ html, body.transparent-body {
     border: none;
     outline: none;
     color: #ffffff;
-    font-size: 12px;
     font-family: var(--font-ui);
+    font-size: 13px;
 }
 
 #companion-input::placeholder {
-    color: var(--text-muted);
+    color: rgba(255, 255, 255, 0.35);
 }
 
 .send-btn {
@@ -492,20 +558,19 @@ html, body.transparent-body {
     border: none;
     border-radius: 6px;
     color: #000000;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 11px;
     font-weight: 700;
-    transition: transform 0.15s ease, opacity 0.15s ease;
+    transition: opacity 0.15s ease;
 }
 
 .send-btn:hover {
-    transform: scale(1.05);
-    opacity: 0.9;
+    opacity: 0.85;
 }
 
 .deck-bottom-row {
@@ -513,85 +578,346 @@ html, body.transparent-body {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    width: 100%;
 }
 
 .deck-chips {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    flex: 1;
-}
-
-/* Drawer "Only S" Switch */
-.drawer-only-s-switch {
-    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-muted);
-    user-select: none;
-    flex-shrink: 0;
-    transition: color 0.15s ease;
-}
-
-.drawer-only-s-switch:hover {
-    color: var(--text-primary);
-}
-
-.drawer-only-s-switch input {
-    display: none;
-}
-
-.drawer-only-s-switch .switch-track {
-    position: relative;
-    width: 24px;
-    height: 13px;
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
-    transition: background 0.2s ease, box-shadow 0.2s ease;
-}
-
-.drawer-only-s-switch input:checked + .switch-track {
-    background: var(--neon-cyan);
-    box-shadow: 0 0 8px rgba(0, 210, 255, 0.4);
-}
-
-.drawer-only-s-switch .switch-thumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: #ffffff;
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.drawer-only-s-switch input:checked + .switch-track .switch-thumb {
-    transform: translateX(11px);
+    gap: 5px;
+    flex-wrap: wrap;
 }
 
 .mini-chip {
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 6px;
-    padding: 3px 8px;
+    padding: 3px 6px;
     font-size: 10px;
-    color: var(--text-secondary);
+    color: rgba(255, 255, 255, 0.7);
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .mini-chip:hover {
-    background: rgba(0, 210, 255, 0.12);
-    border-color: var(--neon-cyan);
+    background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
 }
 
-/* Helpers */
+.mini-chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-line, rgba(122, 162, 247, 0.34));
+    color: var(--accent);
+}
+
+/* ==========================================================================
+   6. To-Do List Styles (Feature 04 & 05)
+   ========================================================================== */
+.todo-add-form {
+    display: flex;
+    gap: 6px;
+}
+
+#todo-input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: #ffffff;
+    font-size: 12px;
+    outline: none;
+}
+
+.todo-add-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border: none;
+    border-radius: 8px;
+    padding: 0 12px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.todo-add-btn:hover {
+    background: var(--neon-cyan);
+    color: #000000;
+}
+
+.todo-list-container {
+    max-height: 160px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-right: 4px;
+}
+
+.todo-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    transition: all 0.15s ease;
+}
+
+.todo-item:hover {
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.todo-item.done .todo-text {
+    text-decoration: line-through;
+    color: var(--text-muted);
+}
+
+.todo-checkbox {
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    accent-color: var(--neon-cyan);
+}
+
+.todo-text {
+    flex: 1;
+    word-break: break-word;
+}
+
+.todo-delete-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.3);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0 2px;
+}
+
+.todo-delete-btn:hover {
+    color: #ef4444;
+}
+
+/* ==========================================================================
+   7. Timers, Focus & Stopwatch Styles (Features 06, 07, 08)
+   ========================================================================== */
+.timer-controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.timer-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.timer-card-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: #ffffff;
+}
+
+.timer-card-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.timer-btn-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.action-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    border-radius: 6px;
+    padding: 4px 10px;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.action-btn:hover {
+    background: var(--neon-cyan);
+    color: #000000;
+}
+
+.action-btn.secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+}
+
+.action-btn.secondary:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+}
+
+.chip-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    background: var(--neon-cyan);
+    color: #000000;
+}
+
+/* ==========================================================================
+   8. Shelf Styles (Feature 12)
+   ========================================================================== */
+.shelf-header {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.shelf-list-container {
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.shelf-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+}
+
+.shelf-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #ffffff;
+}
+
+.shelf-btn {
+    background: transparent;
+    border: none;
+    color: var(--neon-cyan);
+    font-size: 10px;
+    cursor: pointer;
+}
+
+/* ==========================================================================
+   9. System Quick Glance Styles (Feature 13)
+   ========================================================================== */
+.system-sliders-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.system-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.slider-label {
+    width: 90px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.slider-val {
+    width: 35px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    text-align: right;
+    color: var(--text-secondary);
+}
+
+.system-slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--neon-cyan);
+    cursor: pointer;
+}
+
+.system-info-row {
+    font-size: 11px;
+    color: var(--text-secondary);
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.empty-state {
+    padding: 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+/* Only S Switch */
+.drawer-only-s-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.drawer-only-s-switch input {
+    display: none;
+}
+
+.switch-track {
+    width: 26px;
+    height: 14px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    position: relative;
+    transition: background-color 0.2s ease;
+}
+
+.switch-thumb {
+    width: 10px;
+    height: 10px;
+    background: #ffffff;
+    border-radius: 50%;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.2s ease;
+}
+
+.drawer-only-s-switch input:checked + .switch-track {
+    background: var(--neon-cyan);
+}
+
+.drawer-only-s-switch input:checked + .switch-track .switch-thumb {
+    transform: translateX(12px);
+    background: #000000;
+}
+
+.switch-text {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 500;
+}
+
 .hidden {
     display: none !important;
 }

@@ -194,7 +194,8 @@ class AsyncGUIServer:
                 "environment": config.environment,
                 "default_model": config.default_model,
                 "llm_online": llm_online,
-                "llm_model": config.ollama_model,
+                "llm_model": self.llm_client.default_model,
+                "llm_provider": self.llm_client.provider,
                 "voice_input": self.voice_perception.stt_engine is not None,
                 "capabilities": caps,
                 "status": "operational"
@@ -282,8 +283,8 @@ class AsyncGUIServer:
             data = await loop.run_in_executor(None, _get_active)
             return self._json_response(data)
 
-        # 2d. API: POST /api/hotkey/right_ctrl (Push-to-Talk / Voice Command Hotkey)
-        if path == "/api/hotkey/right_ctrl" and method in ("POST", "GET"):
+        # 2d. API: POST /api/hotkey/f12 or /api/hotkey/right_ctrl (Push-to-Talk / Voice Command Hotkey)
+        if path in ("/api/hotkey/f12", "/api/hotkey/right_ctrl") and method in ("POST", "GET"):
             params = urllib.parse.parse_qs(query)
             state = params.get("state", ["toggle"])[0]
             self._last_hotkey_counter += 1

@@ -20,7 +20,9 @@ class ModelRouter:
     def route_task(self, domain: str, complexity: str = "normal") -> str:
         """Determines target model string based on domain and complexity."""
         if complexity == "high":
-            if self.llm_client.is_available():
+            if getattr(self.llm_client, "is_cloud", False):
+                model = "cloud-reasoning-v1"
+            elif self.llm_client.is_available():
                 model = f"local-llm:{self.config.ollama_model}"
             else:
                 model = "cloud-reasoning-v1"

@@ -110,6 +110,12 @@ class GitControlInput(BaseModel):
 
 ---
 
+## 3.6 Desktop Orchestrator (Phase 4)
+
+Semantic (AT-SPI) and visual control are composed by the Phase 4 orchestrator rather than called directly by the model. See [COMPUTER_CONTROL_ORCHESTRATOR.md](COMPUTER_CONTROL_ORCHESTRATOR.md) for the execution context, `StepSpec` contract, the AT-SPI → visual → clarification selection policy, action execution and coordinate re-validation, the verified/failed/uncertain verification contract, step event semantics, the bounded AT-SPI guard, and the advisory-only deadline limitation of AT-SPI calls.
+
+---
+
 ## 4. Emergency Stop Mechanism
 
 To ensure absolute safety during multi-step autonomous execution, Astra 2.0 provides an **Emergency Stop (Kill Switch)**:

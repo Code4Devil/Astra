@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Astra Floating AI Companion</title>
-    <link rel="stylesheet" href="companion.css?v=209">
+    <link rel="stylesheet" href="companion.css?v=260">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -14,55 +14,65 @@
     <!-- MAIN FLOATING ROOT CONTAINER -->
     <div id="companion-root" class="companion-container">
         
-        <!-- COMPACT AVATAR PILL (Pixel-Perfect Match with User Reference Image 2) -->
-        <div id="avatar-card" class="avatar-card drag-handle" title="Click & Drag anywhere to reposition Astra">
+        <!-- NIXI-STYLE TOP NOTCH / DYNAMIC ISLAND -->
+        <div id="avatar-card" class="avatar-card notch-card drag-handle" title="Astra Notch · Hold Right Ctrl: Command · Hold Right Alt: Dictate · Tap Pen: Write">
             
-            <!-- Only S Mode Toggle Badge -->
-            <button type="button" id="btn-toggle-only-s" class="only-s-badge" title="Only S: Shift Astra only to special Caelestia workspace (Win + S)">
-                <span class="badge-dot"></span>
-                <span class="badge-text">Only S</span>
-            </button>
-
-            <!-- Discreet hover close button -->
-            <button type="button" id="close-widget-btn" class="mini-close-hover" title="Close Companion">&times;</button>
-
-            <!-- THE ROBOT FACE: Two Glowing Pill Eyes -->
-            <div class="face-stage" id="face-stage">
-                <div class="eye eye-left" id="eye-left"></div>
-                <div class="eye eye-right" id="eye-right"></div>
+            <!-- Left: Glowing Pill Eyes / Status -->
+            <div class="notch-left">
+                <div class="face-stage" id="face-stage" title="Astra">
+                    <div class="eye eye-left" id="eye-left"></div>
+                    <div class="eye eye-right" id="eye-right"></div>
+                </div>
             </div>
 
-            <!-- BOTTOM ACTION DOCK -->
-            <div class="avatar-bottom-dock">
+            <!-- Center: Speech Stream / Teleprompter / Active Pills -->
+            <div class="notch-center" id="dock-left-area">
+                <div class="notch-text-container" id="dock-speech-stream">
+                    <!-- Live Notch Countdown / Stopwatch Pill -->
+                    <div id="notch-timer-pill" class="notch-pill hidden" title="Active Timer / Stopwatch - Click to stop">
+                        <span class="pill-icon">⏱️</span>
+                        <span id="notch-timer-text">00:00</span>
+                    </div>
+
+                    <!-- Live Caffeine Pill -->
+                    <div id="notch-caffeine-pill" class="notch-pill hidden" title="PC Awake Active - Click to turn off">
+                        <span class="pill-icon">☕</span>
+                        <span>Awake</span>
+                    </div>
+
+                    <!-- Drop file target banner (shown during dragover) -->
+                    <span class="notch-drop-banner hidden" id="notch-drop-banner">📂 Drop file onto Shelf</span>
+
+                    <span class="notch-dots hidden" id="dock-dots">••••</span>
+                    <span class="notch-text" id="dock-stream-text">Ready.</span>
+
+                    <!-- Copy Response Button -->
+                    <button type="button" id="btn-copy-response" class="copy-response-btn hidden" title="Copy response to clipboard">
+                        <svg class="copy-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span class="copy-label">Copy</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Signature Equalizer Waveform Bars & Mode Controls -->
+            <div class="notch-right">
                 
-                <!-- Left: Inline Speech Stream (•••• Good evening. / Answer) -->
-                <div class="dock-left-area" id="dock-left-area">
-                    <!-- Blue animated audio bars when recording/holding Right Ctrl -->
-                    <div class="dock-audio-bars hidden" id="dock-audio-bars">
-                        <span class="dock-bar bar-1"></span>
-                        <span class="dock-bar bar-2"></span>
-                        <span class="dock-bar bar-3"></span>
-                        <span class="dock-bar bar-4"></span>
-                    </div>
-                    <!-- Inline speech stream with 4 dots (Image 2) -->
-                    <div class="dock-speech-stream" id="dock-speech-stream">
-                        <span class="dock-dots" id="dock-dots">••••</span>
-                        <span class="dock-stream-text" id="dock-stream-text">Ready to serve.</span>
-                        <!-- Copy Response Button (Hidden when idle/recording, visible when response given) -->
-                        <button type="button" id="btn-copy-response" class="copy-response-btn hidden" title="Copy response to clipboard">
-                            <svg class="copy-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                            </svg>
-                            <span class="copy-label">Copy</span>
-                        </button>
-                    </div>
+                <!-- Nixi Animated Equalizer Waveform Bars (|•||•|) -->
+                <div class="waveform-bars" id="dock-audio-bars" title="Audio Activity">
+                    <span class="wave-bar bar-1"></span>
+                    <span class="wave-bar bar-2"></span>
+                    <span class="wave-bar bar-dot"></span>
+                    <span class="wave-bar bar-3"></span>
+                    <span class="wave-bar bar-4"></span>
                 </div>
 
-                <!-- Right: The 4 Action Controls -->
-                <div class="dock-actions-area">
+                <!-- Mode Actions Area -->
+                <div class="notch-mode-actions">
                     <!-- Option 1: Command Mode (↖ Cursor Arrow) -->
-                    <button type="button" id="btn-mode-command" class="control-btn active" title="Option 1: Commands & Questions (Web, Spotify, System)">
+                    <button type="button" id="btn-mode-command" class="notch-btn active" title="Command Mode (Hold Right Ctrl): Apps, media, questions">
                         <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3 3l7 18 3-7 7-3L3 3z"/>
                             <path d="M13 13l6 6"/>
@@ -70,7 +80,7 @@
                     </button>
 
                     <!-- Option 2: Dictation Mode (🎙️ Microphone) -->
-                    <button type="button" id="btn-mode-dictate" class="control-btn" title="Option 2: Dictation (Writes words you speak into open app)">
+                    <button type="button" id="btn-mode-dictate" class="notch-btn" title="Dictate Mode (Hold Right Alt): Types cleaned speech into any text box">
                         <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
                             <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -79,49 +89,140 @@
                         </svg>
                     </button>
 
-                    <!-- Option 3: Read Aloud Mode (✏️ Pencil / Vice-Versa) -->
-                    <button type="button" id="btn-mode-read" class="control-btn" title="Option 3: Read Aloud (Speaks highlighted text from open app)">
+                    <!-- Option 3: Write Mode (✏️ Pen) -->
+                    <button type="button" id="btn-mode-write" class="notch-btn" title="Write Mode: Generates first drafts directly into active window">
                         <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
                         </svg>
                     </button>
+                    <span id="btn-mode-read" class="hidden"></span>
 
-                    <!-- Chevron: Toggle Drawer / Quick Input Deck (⌵) -->
-                    <button type="button" id="btn-toggle-drawer" class="control-btn chevron-btn" title="Toggle Prompt Input & Options">
+                    <!-- Chevron: Quick Drawer (⌵) -->
+                    <button type="button" id="btn-toggle-drawer" class="notch-btn chevron-btn" title="Toggle Nixi Feature Deck">
                         <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
                     </button>
                 </div>
             </div>
+
+            <!-- Discreet hover close button -->
+            <button type="button" id="close-widget-btn" class="mini-close-hover" title="Close Astra">&times;</button>
         </div>
 
-        <!-- QUICK PROMPT INPUT DRAWER (Slides out only when clicking ⌵) -->
+        <!-- QUICK NOTCH FEATURE DRAWER (Tabs: Actions, To-Do, Timers, Shelf, System) -->
         <div id="prompt-deck" class="deck hidden">
-            <form id="companion-form" onsubmit="return false;">
-                <div class="input-wrapper">
-                    <span class="prompt-prefix">◈</span>
-                    <input type="text" id="companion-input" placeholder="Ask Astra or control Spotify..." autocomplete="off" spellcheck="false">
-                    <button type="submit" id="btn-send" class="send-btn" title="Execute">➤</button>
-                </div>
-            </form>
-            <div class="deck-bottom-row">
-                <div class="deck-chips">
-                    <button type="button" class="mini-chip" data-cmd="play music on spotify">🎵 Play Spotify</button>
-                    <button type="button" class="mini-chip" data-cmd="pause spotify">⏸️ Pause</button>
-                    <button type="button" class="mini-chip" data-cmd="next song">⏭️ Next</button>
-                    <button type="button" class="mini-chip" data-cmd="set volume 80">🔊 Vol 80%</button>
-                </div>
-                <label class="drawer-only-s-switch" title="Shift Astra only to special Caelestia workspace (Win + S)">
-                    <input type="checkbox" id="drawer-only-s-input">
-                    <span class="switch-track"><span class="switch-thumb"></span></span>
-                    <span class="switch-text">Only S</span>
-                </label>
+            
+            <!-- Deck Navigation Bar -->
+            <div class="deck-nav">
+                <button type="button" class="deck-tab active" data-tab="tab-actions">💬 Quick</button>
+                <button type="button" class="deck-tab" data-tab="tab-todo">📋 To-Do <span id="todo-badge" class="tab-badge">0</span></button>
+                <button type="button" class="deck-tab" data-tab="tab-timers">⏱️ Timers</button>
+                <button type="button" class="deck-tab" data-tab="tab-shelf">📂 Shelf <span id="shelf-badge" class="tab-badge">0</span></button>
+                <button type="button" class="deck-tab" data-tab="tab-system">🎛️ System</button>
             </div>
+
+            <!-- TAB 1: QUICK ACTIONS & PROMPT -->
+            <div id="tab-actions" class="deck-tab-content active">
+                <form id="companion-form" onsubmit="return false;">
+                    <div class="input-wrapper">
+                        <span class="prompt-prefix">◈</span>
+                        <input type="text" id="companion-input" placeholder="Ask Astra, write a draft, or control PC..." autocomplete="off" spellcheck="false">
+                        <button type="submit" id="btn-send" class="send-btn" title="Execute">➤</button>
+                    </div>
+                </form>
+                <div class="deck-bottom-row">
+                    <div class="deck-chips">
+                        <button type="button" class="mini-chip" data-cmd="play music on spotify">🎵 Play</button>
+                        <button type="button" class="mini-chip" data-cmd="pause spotify">⏸️ Pause</button>
+                        <button type="button" class="mini-chip" data-cmd="next song">⏭️ Next</button>
+                        <button type="button" id="btn-toggle-caffeine" class="mini-chip" title="Keep PC awake">☕ Awake</button>
+                        <button type="button" id="btn-log-water" class="mini-chip" title="Click to log a glass of water">💧 <span id="water-count-display">0/8</span></button>
+                    </div>
+                    <label class="drawer-only-s-switch" title="Shift Astra only to special Caelestia workspace (Win + S)">
+                        <input type="checkbox" id="drawer-only-s-input">
+                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                        <span class="switch-text">Only S</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- TAB 2: TO-DO LIST (Features 04 & 05) -->
+            <div id="tab-todo" class="deck-tab-content">
+                <form id="todo-form" onsubmit="return false;" class="todo-add-form">
+                    <input type="text" id="todo-input" placeholder="+ Add a task to your list..." autocomplete="off">
+                    <button type="submit" id="btn-add-todo" class="todo-add-btn">Add</button>
+                </form>
+                <div id="todo-list" class="todo-list-container">
+                    <div class="empty-state">No pending tasks. You're all caught up!</div>
+                </div>
+            </div>
+
+            <!-- TAB 3: TIMERS, STOPWATCH & FOCUS (Features 06, 07, 08) -->
+            <div id="tab-timers" class="deck-tab-content">
+                <div class="timer-controls-grid">
+                    <div class="timer-card">
+                        <span class="timer-card-title">🎯 Focus Session</span>
+                        <span class="timer-card-sub">25 min focus + 5 min break</span>
+                        <div class="timer-btn-row">
+                            <button type="button" class="action-btn" id="btn-focus-start">Start Focus</button>
+                        </div>
+                    </div>
+                    <div class="timer-card">
+                        <span class="timer-card-title">⏱️ Quick Countdown</span>
+                        <div class="timer-btn-row">
+                            <button type="button" class="chip-btn" data-timer="300">5m</button>
+                            <button type="button" class="chip-btn" data-timer="600">10m</button>
+                            <button type="button" class="chip-btn" data-timer="900">15m</button>
+                            <button type="button" class="chip-btn" data-timer="1500">25m</button>
+                        </div>
+                    </div>
+                    <div class="timer-card">
+                        <span class="timer-card-title">⏱️ Stopwatch</span>
+                        <div class="timer-btn-row">
+                            <button type="button" class="action-btn" id="btn-stopwatch-toggle">Start</button>
+                            <button type="button" class="action-btn secondary" id="btn-stopwatch-reset">Reset</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: FILE SHELF (Feature 12) -->
+            <div id="tab-shelf" class="deck-tab-content">
+                <div class="shelf-header">
+                    <span>Drop files onto the notch to keep them here.</span>
+                </div>
+                <div id="shelf-list" class="shelf-list-container">
+                    <div class="empty-state">Shelf is empty. Drag and drop any file onto the notch!</div>
+                </div>
+            </div>
+
+            <!-- TAB 5: SYSTEM QUICK GLANCE (Feature 13) -->
+            <div id="tab-system" class="deck-tab-content">
+                <div class="system-sliders-container">
+                    <!-- Volume slider -->
+                    <div class="system-slider-row">
+                        <span class="slider-label">🔊 Volume</span>
+                        <input type="range" id="system-vol-slider" min="0" max="100" value="50">
+                        <span id="system-vol-value" class="slider-val">50%</span>
+                    </div>
+                    <!-- Brightness slider -->
+                    <div class="system-slider-row">
+                        <span class="slider-label">☀️ Brightness</span>
+                        <input type="range" id="system-bright-slider" min="5" max="100" value="70">
+                        <span id="system-bright-value" class="slider-val">70%</span>
+                    </div>
+                    <!-- Battery & Charging Info -->
+                    <div class="system-info-row">
+                        <span id="system-battery-display">🔋 Battery: Calculating...</span>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
     </div>
 
-    <script src="companion.js?v=209"></script>
+    <script src="companion.js?v=260"></script>
 </body>
 </html>

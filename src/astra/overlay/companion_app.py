@@ -77,8 +77,8 @@ class AstraCompanionWindow:
         if rgba_visual:
             self.window.set_visual(rgba_visual)
 
-        # Set default compact size matching reference image 2
-        self.window.set_default_size(320, 84)
+        # Set default compact size for top notch
+        self.window.set_default_size(260, 42)
 
         # 3. Setup WebKit UserContentManager Bridge
         self.ucm = WebKit2.UserContentManager()
@@ -93,7 +93,7 @@ class AstraCompanionWindow:
         self.webview.set_background_color(transparent_color)
 
         settings = self.webview.get_settings()
-        settings.set_enable_write_console_messages_to_stdout(False)
+        settings.set_enable_write_console_messages_to_stdout(True)
         settings.set_enable_developer_extras(False)
         settings.set_enable_smooth_scrolling(True)
         settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
@@ -116,21 +116,48 @@ class AstraCompanionWindow:
         """Shows the floating companion window."""
         self.window.show_all()
 
-    def _recenter_overlay(self, w: int) -> None:
-        """Keeps the floating companion overlay horizontally centered at top of screen."""
+    def _monitor_geometry(self):
+        """Returns (width, height) of the focused monitor in logical pixels, or None."""
+        try:
+            out = subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, timeout=1.0)
+            monitors = json.loads(out.stdout.decode("utf-8"))
+            if not monitors:
+                return None
+            mon = next((m for m in monitors if m.get("focused")), monitors[0])
+            scale = mon.get("scale") or 1
+            width = int(mon.get("width", 1920) / scale)
+            height = int(mon.get("height", 1080) / scale)
+            return width, height
+        except Exception:
+            return None
+
+    def _recenter_overlay(self, w: int, h: int = 0) -> None:
+        """Pins the overlay flush to the top edge, horizontally centered, and clamped inside the screen.
+
+        The overlay is meant to hang from the very top of the screen (like a notch). Every resize
+        therefore re-asserts ``y = 0`` and clamps both axes so the window can never drift off-screen.
+        """
+        if self.manually_dragged:
+            return
         try:
             lua_cmd = f"""
 local wins = hl.get_windows()
 local mon = hl.get_active_monitor()
+if not mon then return end
+local scale = mon.scale or 1
+local MW = mon.width / scale
+local MH = mon.height / scale
 for _, win in ipairs(wins) do
     if win.class == 'astra-overlay' then
-        local mw = mon.width / (mon.scale or 1)
-        local cur_w = (win.size and win.size.x > 50) and win.size.x or {w}
-        local target_x = math.floor((mw - cur_w) / 2)
-        if not win.at or math.abs(win.at.x - target_x) > 1 then
-            hl.dispatch(hl.dsp.window.move({{ x = target_x, y = 24, relative = false, window = win }}))
-        end
-        break
+        if win.at and win.at.y > 15 then return end
+        local cw = ({w} and {w} > 50) and {w} or ((win.size and win.size.x > 50) and win.size.x or 320)
+        local ch = ({h} and {h} > 50) and {h} or ((win.size and win.size.y > 50) and win.size.y or 60)
+        if cw > MW then cw = MW end
+        if ch > MH - 8 then ch = MH - 8 end
+        local target_x = math.floor((MW - cw) / 2)
+        if target_x < 0 then target_x = 0 end
+        hl.dispatch(hl.dsp.window.move({{ x = target_x, y = 0, relative = false, window = win }}))
+        return
     end
 end
 """
@@ -142,6 +169,11 @@ end
         except Exception:
             pass
 
+    def _reassert_geometry(self, w: int, h: int) -> bool:
+        """Re-pins the overlay shortly after a resize so the compositor cannot leave it adrift."""
+        self._recenter_overlay(w, h)
+        return False  # one-shot GLib timeout
+
     def _on_script_message(self, user_content_manager, javascript_result) -> None:
         """Handles messages sent from JavaScript in the companion UI."""
         try:
@@ -152,14 +184,26 @@ end
             if action == "resize":
                 w = int(data.get("width") or data.get("w", 320))
                 h = int(data.get("height") or data.get("h", 84))
+
+                # Clamp the requested size to the monitor so it can never spill off-screen.
+                geom = self._monitor_geometry()
+                if geom:
+                    mw, mh = geom
+                    w = max(200, min(w, mw))
+                    h = max(42, min(h, mh - 8))
+
                 # Reset previous requisitions and update size request so Wayland compositor shrinks immediately
                 self.window.set_size_request(-1, -1)
                 self.webview.set_size_request(w, h)
                 self.window.resize(w, h)
                 self.window.queue_resize()
-                self._recenter_overlay(w)
+                self._recenter_overlay(w, h)
+                # Re-assert the geometry once the compositor has settled, so the notch top stays flush.
+                GLib.timeout_add(120, self._reassert_geometry, w, h)
+                GLib.timeout_add(340, self._reassert_geometry, w, h)
 
             elif action == "drag":
+                self.manually_dragged = True
                 # Trigger native Wayland / Hyprland compositor window dragging
                 dev_mgr = Gdk.Display.get_default().get_device_manager()
                 pointer = dev_mgr.get_client_pointer()
@@ -233,42 +277,48 @@ end
 
 
 def ensure_backend_running(host: str = "127.0.0.1", port: int = 8765) -> None:
-    """Verifies that the Astra backend server is alive; starts it in background if needed."""
-    url = f"http://{host}:{port}/api/status"
+    """Verifies that the Astra 2.0 backend daemon is alive; starts it in background if needed."""
+    url = f"http://{host}:{port}/"
+    req = urllib.request.Request(url, headers={"User-Agent": "Astra-Companion-Launcher"})
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Astra-Companion-Launcher"})
         with urllib.request.urlopen(req, timeout=1.0) as resp:
             if resp.status == 200:
-                logger.info("Astra backend server is already running.")
+                logger.info("Astra 2.0 backend daemon is already running.")
                 return
     except Exception:
         pass
 
-    logger.info("Starting Astra backend server in background daemon thread...")
-    from astra.communication.server import AsyncGUIServer
+    logger.info("Astra 2.0 daemon not running; initiating start...")
+    # 1. Try systemctl --user start astra-daemon
+    try:
+        res = subprocess.run(["systemctl", "--user", "start", "astra-daemon"], capture_output=True, timeout=3.0)
+        if res.returncode == 0:
+            for _ in range(25):
+                time.sleep(0.2)
+                try:
+                    with urllib.request.urlopen(req, timeout=0.5) as r:
+                        if r.status == 200:
+                            logger.info("Astra 2.0 daemon started via systemd.")
+                            return
+                except Exception:
+                    continue
+    except Exception:
+        pass
 
-    def _run_server_thread():
-        async def _async_main():
-            server = AsyncGUIServer(host=host, port=port)
-            await server.start()
-            while True:
-                await asyncio.sleep(3600)
-
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        loop.run_until_complete(_async_main())
-
-    t = threading.Thread(target=_run_server_thread, daemon=True)
-    t.start()
+    # 2. Fallback: Launch astra.daemon subprocess directly
+    venv_py = sys.executable
+    cmd = [venv_py, "-m", "astra.daemon", "--host", host, "--port", str(port)]
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(project_root / "src")
+    subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     # Wait for server to bind
-    for _ in range(30):
-        time.sleep(0.1)
+    for _ in range(35):
+        time.sleep(0.2)
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Astra-Launcher"})
             with urllib.request.urlopen(req, timeout=0.5) as resp:
                 if resp.status == 200:
-                    logger.info("Astra backend server is now listening.")
+                    logger.info("Astra 2.0 backend server is now listening.")
                     return
         except Exception:
             continue

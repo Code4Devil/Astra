@@ -37,3 +37,6 @@ venv/
 
 # Local tooling
 .vscode/
+
+# Rust / Tauri build artifacts
+target/

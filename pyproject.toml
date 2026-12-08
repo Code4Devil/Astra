@@ -9,9 +9,21 @@ description = "Astra - Personal AI Operating Layer and Runtime for Linux"
 authors = [{ name = "Astra Core Team" }]
 readme = "docs/00_PROJECT_CHARTER.md"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "aiosqlite>=0.20.0",
+    "alembic>=1.13.0",
+    "httpx>=0.27.0",
+    "psutil>=5.9.0",
+    "pydantic>=2.6.0",
+    "python-dateutil>=2.9.0",
+    "sqlalchemy>=2.0.0",
+]
 
 [project.optional-dependencies]
+# HTTP/OpenAPI service layer (astra api).
+api = ["fastapi>=0.110.0", "uvicorn>=0.29.0"]
+# MPRIS media control over the D-Bus session bus.
+dbus = ["dbus-next>=0.2.3"]
 # Offline voice input. PyAV must stay below 19: faster-whisper 1.2.1 passes
 # `metadata_errors` to av.open(), which PyAV 19 removed.
 voice = ["faster-whisper>=1.2.1", "av<19"]
@@ -22,6 +34,7 @@ astra = "astra.cli:main"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+asyncio_default_fixture_loop_scope = "function"
 
 [dependency-groups]
 dev = [

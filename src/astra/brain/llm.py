@@ -100,7 +100,17 @@ class UnifiedLLMClient:
         self.api_key = api_key or config.api_key
         self.timeout = timeout
 
-        if self.api_key:
+        is_explicit_local = False
+        if base_url:
+            from urllib.parse import urlparse
+            try:
+                parsed = urlparse(base_url)
+                if parsed.hostname in ("127.0.0.1", "localhost", "0.0.0.0", "::1"):
+                    is_explicit_local = True
+            except Exception:
+                pass
+
+        if self.api_key and not is_explicit_local:
             self.is_cloud = True
             self.provider = config.api_provider
             self.base_url = (base_url or config.api_base_url).rstrip("/")
