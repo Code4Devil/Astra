@@ -150,9 +150,14 @@ def _interface_call(
 class AccessibilityController:
     """Semantic AT-SPI control with stale-reference protection."""
 
-    def __init__(self, desktop_root: Any = None) -> None:
+    def __init__(self, desktop_root: Any = None, guard: Any = None) -> None:
         # desktop_root is injectable for tests; production resolves lazily.
+        # ``guard`` is duck-typed (``await guard.run(factory) -> outcome``) so
+        # this Phase 2 module stays independent of the Phase 4 orchestrator.
+        # Exactly one guard is expected process-wide; see
+        # ``orchestrator/runtime.ComputerControlStack``.
         self._desktop_root = desktop_root
+        self.guard = guard
         self._monitor_thread: Optional[threading.Thread] = None
         self._monitor_loop: Any = None
         self._monitor_listener: Any = None
@@ -163,7 +168,14 @@ class AccessibilityController:
     # ------------------------------------------------------------------
 
     def available(self) -> bool:
-        """True when the Atspi typelib and accessibility bus are usable."""
+        """True when the Atspi typelib and accessibility bus are usable.
+
+        Synchronous diagnostic: performs ``_load_atspi()`` (cached after the
+        first call, imports under a lock) and a ``get_desktop(0)`` D-Bus round
+        trip on the calling thread. Do not call from a running event loop without
+        ``asyncio.to_thread``; prefer the async controller methods for runtime
+        work. Excluded from the shared guard by design (see docs).
+        """
         try:
             _load_atspi()
             return self._desktop() is not None
@@ -173,7 +185,14 @@ class AccessibilityController:
             return False
 
     def status(self) -> Dict[str, Any]:
-        """Reports backend availability and known environment pitfalls."""
+        """Reports backend availability and known environment pitfalls.
+
+        Synchronous diagnostic: calls ``available()`` (which may perform a
+        D-Bus round trip) and, when available, ``_list_applications()`` (a
+        full application enumeration). Runtime code should use the async
+        ``list_applications()`` instead; call this only from a worker thread or
+        a non-async context. Excluded from the shared guard by design.
+        """
         available = self.available()
         apps: List[Dict[str, Any]] = []
         error = None
@@ -186,7 +205,7 @@ class AccessibilityController:
             "available": available,
             "applications": apps,
             "application_count": len(apps),
-            "no_at_bridge_env": bool(os.environ.get("NO_AT_BRIDGE")),
+            "no_at_bridge_env": os.environ.get("NO_AT_BRIDGE", "").strip().lower() not in ("", "0", "false", "no"),
             "error": error,
             "hint": (
                 None
@@ -202,6 +221,34 @@ class AccessibilityController:
         Atspi = _load_atspi()
         return Atspi.get_desktop(0)
 
+    async def _guarded(self, factory: Callable[[], Any]) -> Any:
+        """Runs one blocking AT-SPI call through the shared guard, if any.
+
+        Every public async method on this controller goes through here, so the
+        controller is the single choke point for pyatspi/D-Bus calls: callers
+        that know nothing about the guard still respect the global concurrency,
+        breaker and deadline policy.
+
+        A refused call (``busy`` / ``timeout`` / ``unavailable`` / shut down) is
+        raised as :class:`AccessibilityError` with the guard status as its
+        ``reason``; the public methods already turn that into
+        ``{"status": "error", "reason": ...}``. An accessibility exception from
+        the worker keeps its own classification (for example
+        ``reason="unavailable"``), so guarded and unguarded behaviour match.
+        """
+        if self.guard is None:
+            return await factory()
+        outcome = await self.guard.run(factory)
+        if outcome.ok:
+            return outcome.value
+        error = getattr(outcome, "error", None)
+        if isinstance(error, AccessibilityError):
+            raise error
+        raise AccessibilityError(
+            outcome.message or "The accessibility call did not complete.",
+            reason=str(outcome.status or "error"),
+        )
+
     # ------------------------------------------------------------------
     # Public async API
     # ------------------------------------------------------------------
@@ -209,7 +256,7 @@ class AccessibilityController:
     async def list_applications(self) -> Dict[str, Any]:
         """Lists accessible applications."""
         try:
-            apps = await asyncio.to_thread(self._list_applications)
+            apps = await self._guarded(lambda: asyncio.to_thread(self._list_applications))
             return {"status": "success", "applications": apps, "count": len(apps)}
         except AccessibilityError as exc:
             return ActionResult("error", reason=exc.reason, message=str(exc)).to_dict()
@@ -224,8 +271,10 @@ class AccessibilityController:
     ) -> Dict[str, Any]:
         """Returns an accessibility tree snapshot for an app/window."""
         try:
-            return await asyncio.to_thread(
-                self._snapshot, app, window, max_depth, max_nodes, include_states
+            return await self._guarded(
+                lambda: asyncio.to_thread(
+                    self._snapshot, app, window, max_depth, max_nodes, include_states
+                )
             )
         except AccessibilityError as exc:
             return ActionResult("error", reason=exc.reason, message=str(exc)).to_dict()
@@ -248,8 +297,11 @@ class AccessibilityController:
         back to vision instead of inventing a coordinate.
         """
         try:
-            result = await asyncio.to_thread(
-                self._find, role, name, description, app, window, exact, limit, require_action
+            result = await self._guarded(
+                lambda: asyncio.to_thread(
+                    self._find, role, name, description, app, window, exact, limit,
+                    require_action,
+                )
             )
             if not result["matches"]:
                 result["hint"] = (
@@ -263,7 +315,9 @@ class AccessibilityController:
     async def element_info(self, ref: ElementRef | Dict[str, Any]) -> Dict[str, Any]:
         """Re-reads a referenced element's current state."""
         try:
-            return await asyncio.to_thread(self._element_info, self._coerce_ref(ref))
+            return await self._guarded(
+                lambda: asyncio.to_thread(self._element_info, self._coerce_ref(ref))
+            )
         except StaleElement as exc:
             return ActionResult("error", reason="stale_element", message=str(exc)).to_dict()
         except AccessibilityUnavailable as exc:
@@ -276,7 +330,9 @@ class AccessibilityController:
     ) -> Dict[str, Any]:
         """Invokes an accessible action (Press/Click/Activate/Toggle) on an element."""
         try:
-            return await asyncio.to_thread(self._invoke, self._coerce_ref(ref), action)
+            return await self._guarded(
+                lambda: asyncio.to_thread(self._invoke, self._coerce_ref(ref), action)
+            )
         except StaleElement as exc:
             return ActionResult("error", reason="stale_element", message=str(exc)).to_dict()
         except AccessibilityUnavailable as exc:
@@ -285,7 +341,9 @@ class AccessibilityController:
     async def set_text(self, ref: ElementRef | Dict[str, Any], text: str) -> Dict[str, Any]:
         """Replaces the contents of an accessible editable text field."""
         try:
-            return await asyncio.to_thread(self._set_text, self._coerce_ref(ref), text)
+            return await self._guarded(
+                lambda: asyncio.to_thread(self._set_text, self._coerce_ref(ref), text)
+            )
         except StaleElement as exc:
             return ActionResult("error", reason="stale_element", message=str(exc)).to_dict()
         except AccessibilityUnavailable as exc:
@@ -294,7 +352,9 @@ class AccessibilityController:
     async def get_text(self, ref: ElementRef | Dict[str, Any]) -> Dict[str, Any]:
         """Reads the text of an accessible text element."""
         try:
-            return await asyncio.to_thread(self._get_text, self._coerce_ref(ref))
+            return await self._guarded(
+                lambda: asyncio.to_thread(self._get_text, self._coerce_ref(ref))
+            )
         except StaleElement as exc:
             return ActionResult("error", reason="stale_element", message=str(exc)).to_dict()
         except AccessibilityUnavailable as exc:
@@ -303,7 +363,9 @@ class AccessibilityController:
     async def focus(self, ref: ElementRef | Dict[str, Any]) -> Dict[str, Any]:
         """Gives keyboard focus to an accessible element."""
         try:
-            return await asyncio.to_thread(self._focus, self._coerce_ref(ref))
+            return await self._guarded(
+                lambda: asyncio.to_thread(self._focus, self._coerce_ref(ref))
+            )
         except StaleElement as exc:
             return ActionResult("error", reason="stale_element", message=str(exc)).to_dict()
         except AccessibilityUnavailable as exc:
@@ -375,7 +437,15 @@ class AccessibilityController:
         return {"status": "success", "event_types": list(types)}
 
     def stop_event_monitor(self) -> Dict[str, Any]:
-        """Stops the accessibility event listener thread, if any."""
+        """Stops the accessibility event listener thread, if any.
+
+        Thread safety: scheduling ``loop.quit`` on the GLib main loop is the
+        only cross-thread action; the thread itself is then joined with a short
+        bounded timeout so shutdown cannot hang on a wedged listener, while a
+        still-alive thread is left as a daemon (it will exit with the process).
+        The monitor never acquires an AT-SPI guard slot, so it cannot starve
+        guarded operations.
+        """
         loop = self._monitor_loop
         if loop is not None:
             try:
@@ -384,8 +454,12 @@ class AccessibilityController:
                 GLib.idle_add(loop.quit)
             except Exception:
                 pass
+        thread = self._monitor_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=1.0)
         self._monitor_thread = None
         self._monitor_loop = None
+        self._monitor_listener = None
         return {"status": "success"}
 
     # ------------------------------------------------------------------

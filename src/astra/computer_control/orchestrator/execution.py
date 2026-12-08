@@ -146,6 +146,7 @@ class ActionExecutor:
         accessibility: Optional[Any] = None,
         visual: Optional[Any] = None,
         actuator: Optional[Any] = None,
+        ydotool_backend: Optional[Any] = None,
         app_launcher: Optional[Any] = None,
         hyprland: Optional[Any] = None,
         selector: Optional[ToolSelector] = None,
@@ -156,6 +157,7 @@ class ActionExecutor:
         self.accessibility = accessibility
         self.visual = visual
         self.actuator = actuator
+        self.ydotool_backend = ydotool_backend
         self.app_launcher = app_launcher
         self.hyprland = hyprland
         self.selector = selector
@@ -483,14 +485,14 @@ class ActionExecutor:
                 reason="missing_shortcut",
                 message="The key step needs a shortcut in 'value' (for example 'ctrl+s').",
             )
-        if self.actuator is None:
+        if self.actuator is None and self.ydotool_backend is None:
             return self._result(
                 step,
                 STATUS_ERROR,
                 strategy,
                 started=started,
                 reason="input_unavailable",
-                message="No screen-control actuator is configured.",
+                message="No screen-control actuator or ydotool backend is configured.",
             )
         repeat = 1
         if step.amount is not None:
@@ -499,8 +501,32 @@ class ActionExecutor:
             except (TypeError, ValueError):
                 repeat = 1
         window_before = await self._window_before(step)
-        payload = await self.actuator.send_keys(combo, repeat=repeat)
-        detail = {"keys": combo, "repeat": repeat, "window_before": window_before}
+        # Route a single, non-combined key through the safe ydotool backend so
+        # its held-input tracking and release guarantees apply. Combined
+        # shortcuts (ctrl+s, ...) keep using wtype, which handles modifiers as
+        # one atomic transaction.
+        backend_press = None
+        if self.ydotool_backend is not None and "+" not in combo:
+            for name in ("press_key", "press", "key"):
+                candidate = getattr(self.ydotool_backend, name, None)
+                if callable(candidate):
+                    backend_press = candidate
+                    break
+        if backend_press is not None:
+            payload = {"status": "error", "message": "backend has no press method"}
+            for _ in range(max(1, repeat)):
+                one = await backend_press(combo)
+                if not isinstance(one, dict) or one.get("status") != "success":
+                    payload = one if isinstance(one, dict) else {"status": "error", "message": str(one)}
+                    break
+                payload = one
+            if not isinstance(payload, dict) or payload.get("status") != "success":
+                payload = payload if isinstance(payload, dict) else {"status": "error", "message": str(payload)}
+        elif self.actuator is not None:
+            payload = await self.actuator.send_keys(combo, repeat=repeat)
+        else:
+            payload = {"status": "error", "message": "No input backend is configured."}
+        detail = {"keys": combo, "repeat": repeat, "window_before": window_before, "backend": "ydotool" if (self.ydotool_backend is not None and "+" not in combo) else "actuator"}
         if payload.get("status") != "success":
             return self._actuator_failure(
                 step, strategy, started, payload, detail=detail, element_ref=element_ref
@@ -525,19 +551,22 @@ class ActionExecutor:
                 amount = max(1, min(50, int(step.amount)))
             except (TypeError, ValueError):
                 amount = 3
-        if self.actuator is None:
+        if self.actuator is None and self.ydotool_backend is None:
             return self._result(
                 step,
                 STATUS_ERROR,
                 strategy,
                 started=started,
                 reason="input_unavailable",
-                message="No screen-control actuator is configured.",
+                message="No screen-control actuator or ydotool backend is configured.",
             )
         window_before = await self._window_before(step)
         if target and hasattr(self.actuator, "move_cursor"):
             await self.actuator.move_cursor(int(target["x"]), int(target["y"]))
-        payload = await self.actuator.scroll(direction, amount=amount)
+        if self.ydotool_backend is not None and callable(getattr(self.ydotool_backend, "scroll", None)):
+            payload = await self.ydotool_backend.scroll(direction, amount=amount)
+        else:
+            payload = await self.actuator.scroll(direction, amount=amount)
         merged = {**(detail or {}), "direction": direction, "amount": amount,
                   "window_before": window_before}
         if payload.get("status") != "success":
@@ -677,7 +706,10 @@ class ActionExecutor:
                     message="No screen-control actuator is configured for typing.",
                     element_ref=ref,
                 )
-            payload = await self.actuator.type_text(step.value or "")
+            if self.actuator is not None:
+                payload = await self.actuator.type_text(step.value or "")
+            else:
+                payload = await self.ydotool_backend.type_text(step.value or "")
         elif verb == "focus":
             payload, failure = await self._atspi(lambda: self.accessibility.focus(ref))
             if failure is not None:
@@ -819,25 +851,41 @@ class ActionExecutor:
                 selected_at=selection.selected_at,
             )
 
-        if self.actuator is None:
+        if self.actuator is None and self.ydotool_backend is None:
             return self._result(
                 step,
                 STATUS_ERROR,
                 strategy,
                 started=started,
                 reason="input_unavailable",
-                message="No screen-control actuator is configured.",
+                message="No screen-control actuator or ydotool backend is configured.",
             )
 
         if step.verb == "click":
             button, double = self._click_shape(step)
-            payload = await self.actuator.click(
-                x=int(target["x"]), y=int(target["y"]), button=button, double=double
-            )
+            if self.ydotool_backend is not None:
+                click_fn = getattr(self.ydotool_backend, "click", None)
+                if callable(click_fn):
+                    payload = await click_fn(
+                        button=button, x=int(target["x"]), y=int(target["y"]), double=double
+                    )
+                else:
+                    payload = await self.actuator.click(
+                        x=int(target["x"]), y=int(target["y"]), button=button, double=double
+                    )
+            else:
+                payload = await self.actuator.click(
+                    x=int(target["x"]), y=int(target["y"]), button=button, double=double
+                )
         elif step.verb == "focus":
-            payload = await self.actuator.click(
-                x=int(target["x"]), y=int(target["y"]), button="left", double=False
-            )
+            if self.ydotool_backend is not None and callable(getattr(self.ydotool_backend, "click", None)):
+                payload = await self.ydotool_backend.click(
+                    button="left", x=int(target["x"]), y=int(target["y"]), double=False
+                )
+            else:
+                payload = await self.actuator.click(
+                    x=int(target["x"]), y=int(target["y"]), button="left", double=False
+                )
         elif step.verb == "type_text":
             if step.value is None:
                 return self._result(
@@ -848,15 +896,23 @@ class ActionExecutor:
                     reason="missing_value",
                     message="type_text needs text in 'value'.",
                 )
-            clicked = await self.actuator.click(
-                x=int(target["x"]), y=int(target["y"]), button="left", double=False
-            )
+            if self.ydotool_backend is not None and callable(getattr(self.ydotool_backend, "click", None)):
+                clicked = await self.ydotool_backend.click(
+                    button="left", x=int(target["x"]), y=int(target["y"]), double=False
+                )
+            else:
+                clicked = await self.actuator.click(
+                    x=int(target["x"]), y=int(target["y"]), button="left", double=False
+                )
             if clicked.get("status") != "success":
                 return self._actuator_failure(
                     step, strategy, started, clicked, detail=detail,
                     frame_hash=frame_hash, monitor=monitor_name,
                 )
-            payload = await self.actuator.type_text(step.value or "")
+            if self.actuator is not None:
+                payload = await self.actuator.type_text(step.value or "")
+            else:
+                payload = await self.ydotool_backend.type_text(step.value or "")
         elif step.verb == "set_text":
             if step.value is None:
                 return self._result(
@@ -868,9 +924,14 @@ class ActionExecutor:
                     message="set_text needs text in 'value'.",
                 )
             # Visual replacement: click the field, select all, type over it.
-            clicked = await self.actuator.click(
-                x=int(target["x"]), y=int(target["y"]), button="left", double=False
-            )
+            if self.ydotool_backend is not None and callable(getattr(self.ydotool_backend, "click", None)):
+                clicked = await self.ydotool_backend.click(
+                    button="left", x=int(target["x"]), y=int(target["y"]), double=False
+                )
+            else:
+                clicked = await self.actuator.click(
+                    x=int(target["x"]), y=int(target["y"]), button="left", double=False
+                )
             if clicked.get("status") != "success":
                 return self._actuator_failure(
                     step, strategy, started, clicked, detail=detail,
@@ -882,9 +943,13 @@ class ActionExecutor:
                     step, strategy, started, selected_all, detail=detail,
                     frame_hash=frame_hash, monitor=monitor_name,
                 )
-            payload = await self.actuator.type_text(step.value or "")
+            if self.actuator is not None:
+                payload = await self.actuator.type_text(step.value or "")
+            else:
+                payload = await self.ydotool_backend.type_text(step.value or "")
         elif step.verb == "key":
-            await self.actuator.move_cursor(int(target["x"]), int(target["y"]))
+            if self.actuator is not None and hasattr(self.actuator, "move_cursor"):
+                await self.actuator.move_cursor(int(target["x"]), int(target["y"]))
             return await self._dispatch_keys(step, None, started, strategy=strategy)
         elif step.verb == "scroll":
             return await self._dispatch_scroll(

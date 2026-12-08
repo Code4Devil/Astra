@@ -1,8 +1,10 @@
 # Astra 2.0 — Computer-Control Orchestrator (Phase 4)
 
-Status: **M2 complete** (data model, tool selection, action execution,
-verification). Recovery, approvals, planning and the LLM-facing tool surface are
-scheduled for later milestones and are **not** implemented yet.
+Status: **M3.1 complete** (M3 shared guard + runtime validation/hardening:
+synchronous diagnostic audit, ownership/shutdown hardening, real-desktop
+validation harness, diagnostic tooling). Recovery, approvals, planning and the
+LLM-facing tool surface are scheduled for later milestones and are **not**
+implemented yet.
 
 ---
 
@@ -27,7 +29,8 @@ ComputerControlOrchestrator            (M2+)
   ├─ TaskExecutionContext   (M1)  state, deadline, cancellation, action log
   ├─ ActionPlanner          (M4)  objective → StepSpec[]
   ├─ ToolSelector           (M1)  AT-SPI → vision → clarification
-  ├─ AtspiGuard             (M2)  bounded, deadline-aware, circuit-broken AT-SPI
+  ├─ AtspiGuard             (M2)  bounded, deadline-aware, circuit-broken AT-SPI,
+  │                              one shared instance since M3
   ├─ ActionExecutor         (M2)  semantic invoke / visual click / keyboard
   ├─ ActionVerifier         (M2)  declared expectation → evidence
   ├─ RecoveryManager        (M3)  retry / re-observe / switch strategy
@@ -217,7 +220,10 @@ best-effort: a bus error is logged and never breaks the task.
 
 `AtspiGuard` bounds and stabilises accessibility calls:
 
-* **bounded concurrency** (default 2): the slot is released by the task's
+* **bounded concurrency** (default 1): real-desktop validation showed that
+  concurrent AT-SPI calls on the Hyprland/at-spi bus serialize badly or hang
+  for ~15 s, so the default is 1 (serialised). Raise only on an environment
+  that has been measured to handle overlap. The slot is released by the task's
 done-callback, so a timed-out call keeps its slot until its worker really
 returns — the guard's `outstanding` counter shows orphaned work;
 * **bounded acquire** (default 0.25 s): no free slot returns `busy` instead of
@@ -227,11 +233,78 @@ cancels before the semaphore is tried (every call would be `busy`) and a zero
 operation deadline would time out every admitted call while holding its slot;
 * **circuit breaker**: after 5 consecutive timeouts/errors the guard reports
 `unavailable` for 15 s (`circuit_open`), so callers fall back to vision;
-* **deadline**: default 5 s, still **advisory** (see §4).
+* **deadline**: default 5 s, still **advisory** (see §4);
+* **re-entrant per task**: a guarded call made from inside an already admitted
+  call reuses that slot instead of acquiring a second one (a context variable
+  marks the task). This is what lets one guard wrap both the orchestrator and
+  the controller without nesting or deadlocking at `concurrency=1`;
+* **shutdown**: `close()` refuses new calls (`unavailable`, `reason="closed"`)
+  and `await drain(timeout)` waits for orphaned workers to release their slots.
+  Nothing is cancelled — an AT-SPI call already handed to a thread cannot be
+  stopped; `reopen()` restores service for tests/recovery.
 
-`ToolSelector(guard=...)` and the executor/verifier route every accessibility
-call through it and report `busy` / `unavailable` / `timeout` in their attempts
-and reasons.
+`ToolSelector(guard=...)`, the executor and the verifier route every
+accessibility call through it and report `busy` / `unavailable` / `timeout` in
+their attempts and reasons.
+
+### 3.3 Shared guard ownership and injection (`orchestrator/runtime.py`)
+
+One process, one accessibility bus, one guard. `ComputerControlStack` is the
+single construction point:
+
+```
+ComputerControlStack
+  ├─ guard          AtspiGuard
+  ├─ accessibility  AccessibilityController(guard=guard)
+  ├─ selector       ToolSelector(guard=guard)
+  ├─ executor       ActionExecutor(guard=guard, selector=selector)
+  └─ verifier       ActionVerifier(guard=guard)
+```
+
+* Dependency injection stays constructor-based, like the rest of Astra: every
+  component already accepted `guard=`; the stack passes the same object to all
+  of them and to the controller.
+* A supplied controller that already has a **different** guard raises
+  `ValueError` instead of silently creating a second budget. An unguarded
+  controller has the shared guard attached.
+* `build_computer_control_stack(**kwargs)` is a thin factory for the same class.
+* Nothing in the stack starts a server, registers a tool or touches voice,
+  memory or screen-awareness.
+
+**Guarded entry points** (`AccessibilityController._guarded` → `guard.run`):
+`list_applications`, `snapshot`, `find`, `element_info`, `invoke`, `set_text`,
+`get_text`, `focus`. Because the *controller* is guarded, coverage does not
+depend on the caller: a future actuator or diagnostic calling `find()` directly
+still respects the global limit. The orchestrator wraps again
+(`ToolSelector._await_atspi`, `ActionExecutor._atspi`,
+`ActionVerifier._atspi`), but that inner acquisition is re-entrant and costs no
+second slot.
+
+**Explicitly excluded entry points:**
+
+| Entry point | Why it is not guarded |
+|---|---|
+| `AccessibilityController.available()` | synchronous capability probe on the calling thread, no D-Bus round trip beyond `get_desktop` |
+| `AccessibilityController.status()` | synchronous diagnostics; runtime code should use the async `list_applications()` |
+| `start_event_monitor` / `stop_event_monitor` | long-lived GLib subscription thread, not a request/response call; a guard slot would be held forever |
+| `_load_atspi()` / `Atspi.init()` | one-time module initialisation under a lock, before any call |
+| vision/OCR `to_thread` work (`screen.py`, `vision*.py`) | not AT-SPI; it never touches the accessibility bus |
+
+Only `accessibility.py` contains `Atspi.` calls in `src/astra`; a test enforces
+that, so a new bypass cannot appear silently.
+
+**Concurrency guarantee:** at most `guard.concurrency` AT-SPI workers run at
+once across the whole process, whichever component dispatched them; a request
+turned away is reported as `busy` (acquire timeout), never queued behind a
+wedged bus. **Cancellation/timeout guarantee:** the slot is released by the
+worker's done-callback, so a timed-out or cancelled caller still consumes one
+unit of capacity until the underlying thread returns.
+
+**Lifecycle:** `ComputerControlStack.aclose(drain_timeout=5.0)` stops the event
+monitor if one was started, closes the guard, then drains; it is idempotent and
+returns `{status, drained, outstanding}`. `async with ComputerControlStack(...)`
+closes on exit. A guard supplied by the caller is closed with the stack as
+well; `reopen()` restores it for tests or explicit recovery.
 
 ---
 
@@ -257,7 +330,9 @@ Mitigations implemented in M2: `AtspiGuard` bounds how many calls may be in
 flight, refuses to queue behind a wedged bus, and trips a circuit breaker after
 repeated failures (§3.2). A `timeout` is treated as a strategy failure, not a
 retry storm. None of this cancels a worker thread, and the guard's slot
-accounting deliberately keeps an abandoned call visible.
+accounting deliberately keeps an abandoned call visible. M3 makes that policy
+process-wide by guarding the controller itself and injecting one shared guard
+from `ComputerControlStack` (§3.3).
 
 ---
 
@@ -312,17 +387,144 @@ session, screenshot or input injection):
   released only when the real workers return, and caller cancellation keeping
   the slot occupied.
 
+`tests/test_computer_control_guard_integration.py` (19 tests, M3):
+
+* one guard shared by controller, selector, executor and verifier; a supplied
+  guard is reused and no second instance is constructed; a controller bound to
+  a different guard is rejected; the executor reuses the stack's selector;
+* all eight public async controller entry points pass through the guard (a
+  counting guard sees eight admissions, none nested), and no other module in
+  `src/astra` contains pyatspi `Atspi.` calls;
+* a busy guard surfaces as `reason="busy"` on the controller and as
+  `atspi_busy` / `uncertain` in verification;
+* two different components (selector and verifier) share one concurrency
+  budget: with `concurrency=1` the second call is refused and only one worker
+  runs;
+* a guarded selector over a guarded controller at `concurrency=1` selects
+  successfully with zero busy events (no nested acquisition, no deadlock);
+* real threads: a timeout and a cancellation each keep the slot until the
+  worker returns, then capacity recovers and a normal call succeeds;
+* lifecycle: `close()` refuses new calls, `aclose()` drains, is idempotent, the
+  async context manager closes, and `reopen()` restores service;
+* unavailable: a shut-down guard reports `unavailable`, a missing AT-SPI bus is
+  still reported as `unavailable` through the guard, and an unguarded
+  controller behaves exactly as before.
+
 These are mocked tests only. No live desktop, AT-SPI session or input device was
 exercised.
 
 ---
 
-## 6. Roadmap
+## 6. M3.1 validation and hardening
+
+### 6.1 Synchronous AT-SPI diagnostics
+
+`AccessibilityController.available()` and `.status()` are **synchronous** and
+run on the calling thread. `available()` performs `_load_atspi()` (cached after
+the first successful import, performed under `_ATSPI_LOCK`) plus a
+`Atspi.get_desktop(0)` D-Bus round trip. `status()` additionally enumerates
+all applications (`_list_applications`). `_load_atspi()` / `Atspi.init()` are
+one-time module initialisation under a lock, before any call.
+
+Findings:
+
+* Both can block the event loop if invoked from an async context (D-Bus round
+  trip + application enumeration).
+* Neither acquires a guard slot (documented exclusion in §3.3); they are
+  diagnostics, not request/response AT-SPI operations.
+* `start_event_monitor` / `stop_event_monitor` manage a long-lived GLib
+  subscription thread and never acquire a guard slot (a slot would be held
+  forever).
+
+Proposed safe asynchronous alternative (not yet required by any runtime
+consumer, so not implemented to keep the public API stable):
+
+```python
+available = await asyncio.to_thread(controller.available)
+status = await asyncio.to_thread(controller.status)
+```
+
+Runtime code should prefer the async `list_applications()` / `snapshot()` etc.
+`available()`/`status()` are intended for diagnostics and tests. The event
+monitor is now stopped with a bounded thread join (1 s) so shutdown cannot hang
+on a wedged listener; a still-alive listener is left as a daemon thread.
+
+### 6.2 Guard ownership and shutdown audit
+
+* `ComputerControlStack` is the single owner of the guard; a supplied guard is
+  reused (no second instance). A controller bound to a different guard raises
+  `ValueError`.
+* A stack now refuses to adopt an already-closed guard (`ValueError`), so a
+  guard invalidated by another component cannot be silently reused.
+* `aclose()` is now serialised by an `asyncio.Lock`: concurrent callers await
+  the first and receive `already_closed`; no double close/drain.
+* `AtspiGuard.close()` / `reopen()` are protected by a `threading.Lock` and
+  are safe across threads.
+* Shutdown remains drain-not-abort: `close()` refuses new admissions
+  (`unavailable`, `reason="closed"`), `drain(timeout)` waits on the loop clock,
+  in-flight workers keep their slots until they return. Cancellation during
+  shutdown does not release capacity early.
+* New calls attempted while draining are refused with `reason="closed"`.
+
+### 6.3 Real desktop validation
+
+Performed on CachyOS + Hyprland (Wayland) with the AT-SPI bus reachable only
+when `NO_AT_BRIDGE=0` (the Freebuff runner sets `NO_AT_BRIDGE=1`, which
+hides the bridge; the user's real session does not).
+
+Validated successfully against live apps (kcalc launched with Qt accessibility
+enabled):
+
+1. AT-SPI initialization — `Atspi.init()` returns 0, desktop reachable.
+2. Application discovery — 4 apps enumerated (polkit agent, xdg portal,
+   kdeconnect, kcalc).
+3. Accessibility tree snapshots — kcalc: 193 nodes (truncated at 300 cap),
+   `has_actions` true.
+4. Element search — role/name search works (e.g. buttons named "One"...).
+5. Element information retrieval — role, name, states, actions, bounds.
+6. Text retrieval and entry — display exposes an editable text iface;
+   `set_text`/`get_text` succeed (read-back may be `None` when no Text iface).
+7. Button invocation — `invoke()` on a real button returns success.
+8. Focus management — `focus()` / `grab_focus` succeeds.
+9. Guard concurrency — shared guard state reported correctly; concurrency
+   budget honoured (no deadlock observed).
+10. Shutdown and reinitialization — `aclose()` drains, new stack reinitializes.
+
+A dedicated integration suite (`tests/test_computer_control_integration_desktop.py`)
+skips unless `ASTRA_DESKTOP_INTEGRATION=1` and a live AT-SPI bus are present;
+it passed (8 tests) against the live session. A standalone diagnostic is
+available at `scripts/atspi_diagnostic.py`.
+
+Runtime issues discovered:
+
+* Concurrent AT-SPI calls on this Hyprland/at-spi bus hang for ~15 s (the bus
+  does not handle overlap safely). The guard's timeout (default 5 s) reports
+  `timeout`/`busy` instead of hanging forever, and `DEFAULT_CONCURRENCY` was
+  lowered from 2 to 1 so calls serialize by default.
+* `get_text` returns `None` for elements that expose an editable text iface but
+  no `Text` iface; `set_text` still succeeds with `verified=None`. Verification
+  already handles this (falls through to OCR).
+* `NO_AT_BRIDGE=1` (set by the Freebuff runner) hides the accessibility
+  bridge; the user's real session does not set it. Qt/Electron apps need
+  toolkit-specific env flags (`QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`, etc.) to
+  register.
+* ydotool daemon socket is absent in this session, so mouse buttons/keyboard
+  hold are unavailable (pointer move via Hyprland, typing via wtype work).
+
+Caveats: only read-only-ish operations were exercised on a calculator; no
+forms, messages or destructive actions were performed. Hyprland does not expose
+all applications via AT-SPI unless they are launched with the bridge enabled
+(`NO_AT_BRIDGE=0`, plus toolkit-specific flags for Qt/Electron apps).
+
+---
+
+## 7. Roadmap
 
 | Milestone | Scope |
 |---|---|
 | M1 (done) | context, `StepSpec`, step events, `ToolSelector`, tests, docs |
 | M2 (done) | `ActionExecutor` + `ActionVerifier`, coordinate validation, verification outcomes, `AtspiGuard`, step event semantics, tests, docs |
-| M3 | `RecoveryManager`, `PermissionManager`, `desktop_task` / `accessibility_control` / `vision_locate` tools |
-| M4 | multi-step planning, progress, cancellation, timeouts, end-to-end mocked workflows |
+| M3 (done) | shared AT-SPI guard: controller-level protection, `ComputerControlStack` ownership/injection, re-entrancy, close/drain lifecycle, guard-coverage tests, docs |
+| M3.1 (done) | runtime validation/hardening: synchronous diagnostic audit, ownership/shutdown hardening, real-desktop validation harness, diagnostic tooling |
+| M4 | `RecoveryManager`, `PermissionManager`, multi-step planning, `desktop_task` / `accessibility_control` / `vision_locate` tools, end-to-end mocked workflows |
 | M5 | real Hyprland validation, full regression, voice/PTT checks |

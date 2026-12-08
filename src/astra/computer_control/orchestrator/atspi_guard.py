@@ -38,7 +38,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, Optional
 
@@ -50,11 +52,16 @@ STATUS_BUSY = "busy"
 STATUS_UNAVAILABLE = "unavailable"
 STATUS_ERROR = "error"
 
-DEFAULT_CONCURRENCY = 2
+DEFAULT_CONCURRENCY = 1
 DEFAULT_ACQUIRE_TIMEOUT_SECONDS = 0.25
 DEFAULT_OPERATION_TIMEOUT_SECONDS = 5.0
 DEFAULT_FAILURE_THRESHOLD = 5
 DEFAULT_COOLDOWN_SECONDS = 15.0
+
+#: Non-zero while the current task is inside a slot this guard already admitted.
+#: Nested guarded calls reuse that slot instead of acquiring a second one, so a
+#: shared guard can safely wrap a controller that is itself guarded.
+_CALL_DEPTH: ContextVar[int] = ContextVar("astra_atspi_guard_depth", default=0)
 
 
 @dataclass(frozen=True)
@@ -68,6 +75,11 @@ class AtspiOutcome:
     admitted: bool = False
     duration_ms: float = 0.0
     outstanding: int = 0
+    #: True when the call reused an enclosing slot instead of acquiring one.
+    nested: bool = False
+    #: Original exception of a failed call, so callers can keep their own
+    #: error classification (never serialised).
+    error: Optional[BaseException] = None
 
     @property
     def ok(self) -> bool:
@@ -125,7 +137,9 @@ class AtspiGuard:
         self.cooldown_seconds = max(0.0, float(cooldown_seconds))
         self._clock = clock
         self._slots: Optional[asyncio.Semaphore] = None
+        self._closed = False
         self._outstanding = 0
+        self._lifecycle_lock = threading.Lock()
         self._consecutive_failures = 0
         self._open_until = 0.0
         self._timeouts = 0
@@ -147,9 +161,14 @@ class AtspiGuard:
     def outstanding(self) -> int:
         return self._outstanding
 
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
     def snapshot(self) -> Dict[str, Any]:
         return {
-            "available": self.available,
+            "available": self.available and not self._closed,
+            "closed": self._closed,
             "open_until_in_seconds": round(max(0.0, self._open_until - self._clock()), 2),
             "outstanding": self._outstanding,
             "concurrency": self.concurrency,
@@ -169,7 +188,26 @@ class AtspiGuard:
 
         ``factory`` is only invoked once a slot is admitted, so a rejected call
         never creates a coroutine that would have to be discarded.
+
+        The guard is **re-entrant per task**: a call made from inside an already
+        admitted call (for example a guarded ``ToolSelector`` wrapping a
+        ``AccessibilityController`` that is guarded by the same instance) reuses
+        the enclosing slot instead of acquiring a second one. That keeps a
+        concurrency of 1 deadlock-free no matter how many layers wrap a call,
+        and it never counts the same worker twice.
         """
+        if _CALL_DEPTH.get():
+            return await self._run_nested(factory)
+        if self._closed:
+            return AtspiOutcome(
+                STATUS_UNAVAILABLE,
+                reason="closed",
+                message=(
+                    "The accessibility guard has been shut down; no new calls are "
+                    "admitted."
+                ),
+                outstanding=self._outstanding,
+            )
         if self.open:
             return AtspiOutcome(
                 STATUS_UNAVAILABLE,
@@ -199,12 +237,16 @@ class AtspiGuard:
         self._outstanding += 1
         started = self._clock()
         try:
-            task = asyncio.ensure_future(factory())
+            task = asyncio.ensure_future(self._invoke(factory))
         except Exception as exc:  # pragma: no cover - defensive
             self._release()
             self._note_failure()
             return AtspiOutcome(
-                STATUS_ERROR, reason="call_failed", message=str(exc), admitted=True
+                STATUS_ERROR,
+                reason="call_failed",
+                message=str(exc),
+                admitted=True,
+                error=exc,
             )
 
         task.add_done_callback(self._on_done)
@@ -239,6 +281,7 @@ class AtspiGuard:
                 reason="call_failed",
                 message=str(exc),
                 admitted=True,
+                error=exc,
                 duration_ms=(self._clock() - started) * 1000.0,
                 outstanding=self._outstanding,
             )
@@ -258,7 +301,70 @@ class AtspiGuard:
         self._consecutive_failures = 0
         self._open_until = 0.0
 
+    # --------------------------------------------------------------- lifecycle
+    def close(self) -> None:
+        """Stops admitting new calls; in-flight workers keep their slots.
+
+        Nothing is cancelled: an AT-SPI call already handed to a worker thread
+        cannot be stopped, so shutdown is *drain*, not abort. Idempotent and
+        thread-safe: concurrent calls collapse into a single close.
+        """
+        with self._lifecycle_lock:
+            self._closed = True
+
+    def reopen(self) -> None:
+        """Allows calls again after :meth:`close` (tests / explicit recovery)."""
+        with self._lifecycle_lock:
+            self._closed = False
+            self.reset()
+
+    async def drain(self, timeout: float = 5.0) -> bool:
+        """Waits (bounded) for orphaned workers to release their slots.
+
+        Returns ``True`` when every slot is free. Uses the *running loop's*
+        clock, not the injected one, so a fake test clock cannot make the wait
+        return immediately.
+        """
+        if self._outstanding == 0:
+            return True
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max(0.0, float(timeout))
+        while self._outstanding > 0 and loop.time() < deadline:
+            await asyncio.sleep(0.01)
+        return self._outstanding == 0
+
     # --------------------------------------------------------------- internals
+    async def _invoke(self, factory: Callable[[], Awaitable[Any]]) -> Any:
+        """Runs ``factory`` marked as inside this guard's admitted slot."""
+        token = _CALL_DEPTH.set(_CALL_DEPTH.get() + 1)
+        try:
+            return await factory()
+        finally:
+            _CALL_DEPTH.reset(token)
+
+    async def _run_nested(
+        self, factory: Callable[[], Awaitable[Any]]
+    ) -> AtspiOutcome:
+        """Runs a call that is already covered by an enclosing admitted slot.
+
+        No admission, breaker or deadline is applied: the outer call owns the
+        slot and the deadline, and a second deadline here would report a
+        failure for work the outer call is still accounting for.
+        """
+        try:
+            value = await factory()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            return AtspiOutcome(
+                STATUS_ERROR,
+                reason="call_failed",
+                message=str(exc),
+                admitted=True,
+                nested=True,
+                error=exc,
+            )
+        return AtspiOutcome(STATUS_OK, value=value, admitted=True, nested=True)
     def _semaphore(self) -> asyncio.Semaphore:
         # Created lazily so the guard can be constructed without a running loop.
         if self._slots is None:

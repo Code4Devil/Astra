@@ -65,6 +65,14 @@ from astra.computer_control.orchestrator.selection import (
     SelectionResult,
     ToolSelector,
 )
+from astra.computer_control.orchestrator.runtime import (
+    ComputerControlStack,
+    build_computer_control_stack,
+)
+try:
+    from astra.computer_control.ydotool_backend import YdotoolBackend
+except Exception:  # pragma: no cover - defensive
+    YdotoolBackend = None
 from astra.computer_control.orchestrator.telemetry import (
     build_step_started,
     outcome_summary,
@@ -83,7 +91,10 @@ __all__ = [
     "ActionExecutor",
     "ActionLogEntry",
     "ActionVerifier",
+    "YdotoolBackend",
     "AtspiCallError",
+    "ComputerControlStack",
+    "build_computer_control_stack",
     "AtspiGuard",
     "AtspiOutcome",
     "DEFAULT_ACQUIRE_TIMEOUT_SECONDS",

@@ -24,6 +24,10 @@ from astra.computer_control.vision import (
     parse_vision_response,
 )
 from astra.computer_control.vision_controller import VisualController
+from astra.computer_control.ydotool_backend import (
+    YdotoolBackend,
+    YdotoolInputBackend,
+)
 
 __all__ = [
     "AccessibilityController",
@@ -45,4 +49,6 @@ __all__ = [
     "VisualCandidate",
     "parse_vision_response",
     "VisualController",
+    "YdotoolBackend",
+    "YdotoolInputBackend",
 ]
